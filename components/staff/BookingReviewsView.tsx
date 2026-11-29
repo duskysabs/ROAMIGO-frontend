@@ -100,7 +100,7 @@ export default function BookingReviewsView() {
     <PageHeading
       title="Booking reviews"
       description="Review customer requests that need an outsourced vehicle and driver."
-      action={<Button size="sm" variant="outline" className="staff-button" onClick={retry} disabled={state.status === "loading"}>Refresh</Button>}
+      action={<div className="flex flex-wrap gap-3"><Button href="/staff/bookings/new" size="sm" className="staff-button">Create face-to-face booking</Button><Button size="sm" variant="outline" className="staff-button" onClick={retry} disabled={state.status === "loading"}>Refresh</Button></div>}
     />
     <Stats items={[
       { label: "Pending reviews", value: reviews.length, note: "awaiting resolution", tone: "amber" },

@@ -24,6 +24,13 @@ responsible for their own authorization when live staff data is connected.
 
 ## Design and sample behavior
 
+The live face-to-face creation entry is `/staff/bookings/new`, linked from the
+Booking reviews header. It searches actual active Customers and reuses the
+Customer trip controls with operator-only quote/submit endpoints. See
+[FACE_TO_FACE_BOOKING.md](./FACE_TO_FACE_BOOKING.md). The sample-only creation
+modal has been removed. Other preview screens remain previews; this entry does
+not populate the sample dashboard or turn it into a live booking ledger.
+
 Figma: `esuHVbknrtZtJ94Q6UV4uM`, Final Presentation (`1290:1346`). Booking uses the
 Booking Staff section (dashboard `1944:7128`). Accounting uses the Accounting
 Staff section (`1856:11630`), including dashboard `1856:12201`, payments

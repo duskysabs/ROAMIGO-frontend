@@ -1,5 +1,6 @@
 "use client";
 
+import type { OperatorBookingContext } from "@/lib/staff/face-to-face";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -83,11 +84,15 @@ function isSubmittedBooking(value: unknown): value is SubmittedBooking {
 export default function BookingWizard({
   tourPackage,
   vehicleTypes,
+  operator,
 }: {
   tourPackage: TourPackage;
   vehicleTypes: VehicleType[];
+  operator?: OperatorBookingContext;
 }) {
   const router = useRouter();
+  const [uncertain, setUncertain] = useState(false);
+  const [confirmedQuote, setConfirmedQuote] = useState("");
   const [step, setStep] = useState<BookingWizardStep>("customize");
   const [draft, setDraft] = useState<BookingDraft>(createEmptyBookingDraft);
   const [errors, setErrors] = useState<BookingErrors>({});
@@ -120,10 +125,10 @@ export default function BookingWizard({
 
     setIsSubmitting(true);
     try {
-      const response = await fetch("/api/bookings/quote", {
+      const response = await fetch(operator ? "/api/staff/face-to-face/quote" : "/api/bookings/quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildBookingRequest(tourPackage, draft)),
+        body: JSON.stringify({ ...buildBookingRequest(tourPackage, draft), ...(operator ?? {}) }),
       });
       const body = await response.json().catch(() => null);
       if (response.status === 401) {
@@ -149,7 +154,8 @@ export default function BookingWizard({
   }
 
   async function submitBookingRequest() {
-    if (!quote || bookingRequestInFlight.current) return;
+    if (!quote || bookingRequestInFlight.current || (operator && !uncertain && confirmedQuote !== quote.quoteId)) return;
+    if (operator && !uncertain && Date.parse(quote.expiresAt) <= Date.now()) { setRequestError("The quote expired. Edit preferences and request a fresh quote."); return; }
     bookingRequestInFlight.current = true;
     setIsSubmitting(true);
     setRequestError(null);
@@ -161,12 +167,13 @@ export default function BookingWizard({
           idempotencyKey: crypto.randomUUID(),
         };
       }
-      const response = await fetch("/api/bookings", {
+      const response = await fetch(operator ? "/api/staff/face-to-face/submit" : "/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(bookingCommand.current),
       });
       const body = await response.json().catch(() => null);
+      if (response.status === 401 && operator) { setUncertain(true); setRequestError("Log in in another tab, then retry this same submission."); return; }
       if (response.status === 401) {
         router.push(
           "/auth/login?next=" + encodeURIComponent(window.location.pathname),
@@ -174,6 +181,7 @@ export default function BookingWizard({
         return;
       }
       if (!response.ok || !isSubmittedBooking(body)) {
+        if (operator && (response.status >= 500 || response.ok)) setUncertain(true);
         setRequestError(
           (body as ErrorBody | null)?.message ??
             "Unable to submit the booking request. Please try again.",
@@ -183,7 +191,8 @@ export default function BookingWizard({
       setBooking(body);
       setStep("submitted");
     } catch {
-      setRequestError("Unable to reach the booking service. Please try again.");
+      if (operator) setUncertain(true);
+      setRequestError("Unable to reach the booking service. Retry the same request to recover its result.");
     } finally {
       bookingRequestInFlight.current = false;
       setIsSubmitting(false);
@@ -224,7 +233,7 @@ export default function BookingWizard({
           Your selected vehicle is a preference. Final assignment depends on capacity, schedule, maintenance, and availability.
         </p>
         <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-          <Button href={"/my-bookings/" + booking.id}>View request</Button>
+          <Button href={operator ? "/accounting/payments" : "/my-bookings/" + booking.id}>{operator ? "Open payment review" : "View request"}</Button>
           <Button href="/tour-packages" variant="outline">Browse more packages</Button>
         </div>
       </div>
@@ -292,10 +301,12 @@ export default function BookingWizard({
             </div>
           )}
           <div className="lg:col-span-2 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-            <Button type="button" variant="outline" size="lg" disabled={isSubmitting} onClick={() => setStep("customize")}>
+            <Button type="button" variant="outline" size="lg" disabled={isSubmitting || uncertain} onClick={() => setStep("customize")}>
               Edit Preferences
             </Button>
-            <Button type="button" size="lg" disabled={isSubmitting} onClick={submitBookingRequest}>
+            {operator && quote && !uncertain && <label><input type="checkbox" checked={confirmedQuote === quote.quoteId} onChange={event => setConfirmedQuote(event.target.checked ? quote.quoteId : "")} />I reviewed the Customer, schedule, package and quote. Payment and assignment remain separate.</label>}
+            {operator && uncertain && <p role="alert">The result is uncertain. Retry this submission with the same quote and reference before starting another booking.</p>}
+            <Button type="button" size="lg" disabled={isSubmitting || Boolean(operator && !uncertain && quote && confirmedQuote !== quote.quoteId)} onClick={submitBookingRequest}>
               {isSubmitting ? "Submitting..." : "Submit Booking Request"}
             </Button>
           </div>

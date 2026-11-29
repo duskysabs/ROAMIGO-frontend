@@ -9,7 +9,6 @@ import Button from "@/components/ui/button";
 import { customers, dateLabel, filterBookings, vehicles, type StaffBooking } from "@/lib/staff/data";
 import { useStaff } from "./StaffProvider";
 import { Badge, Empty, PageHeading, Pagination, Panel, Stats } from "./StaffUI";
-import CreateBooking from "./CreateBooking";
 
 export function BookingTable({ bookings }: { bookings: StaffBooking[] }) {
   const [page, setPage] = useState(1);
@@ -31,7 +30,6 @@ export default function BookingsView({ dashboard = false }: { dashboard?: boolea
   const { bookings, query } = useStaff();
   const [draft, setDraft] = useState({ query: "", type: "All Types", status: "All Statuses", vehicle: "All Vehicle Types" });
   const [filters, setFilters] = useState(draft);
-  const [creating, setCreating] = useState(false);
   const filtered = filterBookings(bookings, `${query} ${filters.query}`.trim(), filters.type, filters.status, filters.vehicle);
   const underReview = bookings.filter(b => b.status === "Under Review").length;
   const confirmed = bookings.filter(b => b.status === "Confirmed").length;
@@ -48,13 +46,12 @@ export default function BookingsView({ dashboard = false }: { dashboard?: boolea
     { label: "Awaiting Payment", value: awaiting, note: "approved quotations", tone: "green" },
     { label: "Cancelled", value: cancelled, note: "total records", tone: "red" },
   ];
-  return <><PageHeading title={dashboard ? "Booking Staff Dashboard" : "Bookings"} description={dashboard ? "Overview of booking requests, schedules, assignments, and fleet readiness." : "Review booking requests that require staff action."} action={dashboard ? undefined : <Button size="sm" className="staff-button" onClick={() => setCreating(true)}>Create booking</Button>} />
+  return <><PageHeading title={dashboard ? "Booking Staff Dashboard" : "Bookings"} description={dashboard ? "Overview of booking requests, schedules, assignments, and fleet readiness." : "Review booking requests that require staff action."} action={dashboard ? undefined : <Button size="sm" className="staff-button" href="/staff/bookings/new">Create booking</Button>} />
     {!dashboard ? <Stats items={stats} /> : null}<div className={`staff-columns ${dashboard ? "staff-dashboard-columns" : ""}`}><div className="staff-stack">
       {dashboard ? <Stats items={stats} /> : null}
-      {!dashboard ? <form className="staff-filter-bar" onSubmit={e => { e.preventDefault(); setFilters(draft); }}><input aria-label="Search booking list" placeholder="Search reference, customer, route, or package..." value={draft.query} onChange={e => setDraft({ ...draft, query: e.target.value })} /><select aria-label="Booking type" value={draft.type} onChange={e => setDraft({ ...draft, type: e.target.value })}>{["All Types", "Custom Trip", "Tour Package", "Direct Ride"].map(s => <option key={s}>{s}</option>)}</select><select aria-label="Booking status" value={draft.status} onChange={e => setDraft({ ...draft, status: e.target.value })}>{["All Statuses", "Under Review", "Confirmed", "For Payment", "Cancelled", "Completed"].map(s => <option key={s}>{s}</option>)}</select><select aria-label="Vehicle type" value={draft.vehicle} onChange={e => setDraft({ ...draft, vehicle: e.target.value })}>{["All Vehicle Types", ...new Set(vehicles.map(v => v.name))].map(s => <option key={s}>{s}</option>)}</select><Button type="submit" size="sm" variant="outline" className="staff-button">Filter</Button><Button size="sm" className="staff-button staff-add" onClick={() => setCreating(true)} type="button">Add Booking</Button></form> : null}
+      {!dashboard ? <form className="staff-filter-bar" onSubmit={e => { e.preventDefault(); setFilters(draft); }}><input aria-label="Search booking list" placeholder="Search reference, customer, route, or package..." value={draft.query} onChange={e => setDraft({ ...draft, query: e.target.value })} /><select aria-label="Booking type" value={draft.type} onChange={e => setDraft({ ...draft, type: e.target.value })}>{["All Types", "Custom Trip", "Tour Package", "Direct Ride"].map(s => <option key={s}>{s}</option>)}</select><select aria-label="Booking status" value={draft.status} onChange={e => setDraft({ ...draft, status: e.target.value })}>{["All Statuses", "Under Review", "Confirmed", "For Payment", "Cancelled", "Completed"].map(s => <option key={s}>{s}</option>)}</select><select aria-label="Vehicle type" value={draft.vehicle} onChange={e => setDraft({ ...draft, vehicle: e.target.value })}>{["All Vehicle Types", ...new Set(vehicles.map(v => v.name))].map(s => <option key={s}>{s}</option>)}</select><Button type="submit" size="sm" variant="outline" className="staff-button">Filter</Button><Button size="sm" className="staff-button staff-add" href="/staff/bookings/new" type="button">Add Booking</Button></form> : null}
       <Panel title={dashboard ? "Recent bookings" : "Bookings list"} subtitle={`${filtered.length} bookings · Review requests and manage upcoming trips`} action={dashboard ? <Link className="staff-text-link" href="/staff/bookings">View all bookings →</Link> : undefined}><BookingTable bookings={filtered} /></Panel>
     </div><div className="staff-stack">{dashboard ? <><Panel title="To Do" subtitle={`${dashboardTasks.length} Tasks`}>{dashboardTasks.map(task => <Link key={task.href} className="staff-task" href={task.href}><strong>{task.title}</strong><small>{task.detail}</small></Link>)}</Panel><Panel title="Fleet Readiness" subtitle="Percentage of total vehicles that are available"><div className="staff-fleet-mini">{dashboardFleetReadiness.map(([name, percent, asset]) => <Link key={name} href="/staff/fleet"><Image src={`/images/staff/dashboard-${asset}.png`} width={144} height={81} alt={name} /><div><strong>{name}</strong><span><b>{percent}</b><small>Available</small></span></div></Link>)}</div></Panel></> : <WorkflowSummary />}</div></div>
-    {creating ? <CreateBooking onClose={() => setCreating(false)} /> : null}
   </>;
 }
 

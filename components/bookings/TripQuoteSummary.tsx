@@ -6,7 +6,8 @@ import Button from "@/components/ui/button";
 import { formatCurrency } from "@/lib/bookings/display";
 import type { RoutePreview, TripQuote } from "@/lib/bookings/integration";
 
-export default function TripQuoteSummary({ route, quote, busy, uncertain, onQuote, onSubmit }: {
+export default function TripQuoteSummary({ route, quote, busy, uncertain, onQuote, onSubmit, operatorMode = false }: {
+  operatorMode?: boolean;
   route: RoutePreview;
   quote: TripQuote | null;
   busy: boolean;
@@ -14,6 +15,7 @@ export default function TripQuoteSummary({ route, quote, busy, uncertain, onQuot
   onQuote: () => void;
   onSubmit: () => void;
 }) {
+  const [confirmedQuote, setConfirmedQuote] = useState("");
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -38,13 +40,13 @@ export default function TripQuoteSummary({ route, quote, busy, uncertain, onQuot
         {expired && !uncertain && <Alert variant="warning">This quote has expired. Request a fresh quote before submitting.</Alert>}
       </>}
       {uncertain ? <>
-        <Alert variant="warning">We could not confirm the submission result. Retry to recover the same booking, or check My Bookings before starting another request.</Alert>
+        <Alert variant="warning">We could not confirm the submission result. Retry to recover the same booking, before starting another request.</Alert>
         <Button type="button" disabled={busy} onClick={onSubmit}>{busy ? "Checking request..." : "Retry submission"}</Button>
-        <Button href="/my-bookings" variant="outline" className="ml-0 sm:ml-3">My Bookings</Button>
+        {!operatorMode && <Button href="/my-bookings" variant="outline" className="ml-0 sm:ml-3">My Bookings</Button>}
       </> : !quote || expired ? (
         <Button type="button" disabled={busy} onClick={onQuote}>{busy ? "Preparing quote..." : quote ? "Refresh quote" : "Get quotation"}</Button>
       ) : (
-        <Button type="button" disabled={busy} onClick={onSubmit}>{busy ? "Submitting..." : "Submit booking request"}</Button>
+        <div className="space-y-4">{operatorMode && <label><input type="checkbox" checked={confirmedQuote === quote.quoteId} onChange={event => setConfirmedQuote(event.target.checked ? quote.quoteId : "")} />I reviewed the Customer, route, schedule and quoted amount. Submit this face-to-face booking without recording payment or reserving a vehicle.</label>}<Button type="button" disabled={busy || (operatorMode && confirmedQuote !== quote.quoteId)} onClick={onSubmit}>{busy ? "Submitting..." : "Submit booking request"}</Button></div>
       )}
     </section>
   );

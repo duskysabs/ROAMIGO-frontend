@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, startTransition, useEffect, useRef, useState } from "react";
+import type { OperatorBookingContext } from "@/lib/staff/face-to-face";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/button";
 import Alert from "@/components/ui/alert";
@@ -19,7 +20,7 @@ const steps = [
   { id: "review", label: "Review Your Trip", description: "Check your route and request a quotation before submitting." },
 ] as const;
 
-export default function CustomTripForm({ vehicleTypes = [] }: { vehicleTypes?: readonly VehicleTypeOption[] }) {
+export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicleTypes?: readonly VehicleTypeOption[]; operator?: OperatorBookingContext }) {
   const router = useRouter();
   const [step, setStep] = useState<TripStep>("details");
   const [draft, setDraft] = useState<CustomTripDraft>(createEmptyTripDraft);
@@ -39,9 +40,10 @@ export default function CustomTripForm({ vehicleTypes = [] }: { vehicleTypes?: r
   const currentStep = steps[currentIndex];
 
   useEffect(() => {
+    if (operator) return;
     const saved = takeLoginDraft();
     if (saved) startTransition(() => setDraft(saved));
-  }, []);
+  }, [operator]);
 
   useEffect(() => { heading.current?.focus(); }, [step]);
   useEffect(() => {
@@ -109,9 +111,9 @@ export default function CustomTripForm({ vehicleTypes = [] }: { vehicleTypes?: r
     if (!beginRequest()) return;
     setQuote(null); command.current = null;
     try {
-      const body = await tripRequest("/api/bookings/quote", {
+      const body = await tripRequest(operator ? "/api/staff/face-to-face/quote" : "/api/bookings/quote", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildTripRequest(draft)),
+        body: JSON.stringify({ ...buildTripRequest(draft), ...(operator ?? {}) }),
       });
       if (!isTripQuote(body)) throw new Error("The quotation could not be read. Please request a new quote.");
       setQuote(body);
@@ -129,13 +131,13 @@ export default function CustomTripForm({ vehicleTypes = [] }: { vehicleTypes?: r
     try {
       if (command.current?.quoteId !== quote.quoteId) command.current = { quoteId: quote.quoteId, idempotencyKey: crypto.randomUUID() };
       sent = true;
-      const body = await tripRequest("/api/bookings", {
+      const body = await tripRequest(operator ? "/api/staff/face-to-face/submit" : "/api/bookings", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(command.current),
       });
       if (!isSubmittedTrip(body)) throw new Error("We could not read the submission result.");
       setSubmitted(body); setUncertain(false);
-      router.push(`/my-bookings/${body.id}`);
+      if (!operator) router.push(`/my-bookings/${body.id}`);
     } catch (error) {
       // A lost or malformed response can follow a committed booking. Keep its quote and key for recovery.
       if (sent && (!(error instanceof TripRequestError) || error.status >= 500)) setUncertain(true);
@@ -151,6 +153,10 @@ export default function CustomTripForm({ vehicleTypes = [] }: { vehicleTypes?: r
       setRequestError("Open Log in in another tab, then retry here to recover this submission.");
       return;
     }
+    if (operator) {
+      setRequestError("Log in in another tab, then return here to continue with the same request.");
+      return;
+    }
     if (!saveLoginDraft(draft)) {
       setRequestError("Your browser could not save this draft. Open Log in in another tab, then return here to retry.");
       return;
@@ -160,7 +166,7 @@ export default function CustomTripForm({ vehicleTypes = [] }: { vehicleTypes?: r
 
   if (submitted) return <div className="mx-auto max-w-3xl space-y-4">
     <Alert variant="success" title="Booking Request Received">Status: {submitted.bookingStatus.replaceAll("_", " ")}. Payment and assignment are separate.</Alert>
-    <Button href={`/my-bookings/${submitted.id}`}>View booking</Button>
+    {operator ? <><label>Booking reference for Accounting<input readOnly value={submitted.id} /></label><Button href="/accounting/payments">Open payment review</Button></> : <Button href={`/my-bookings/${submitted.id}`}>View booking</Button>}
   </div>;
 
   return (
@@ -193,7 +199,7 @@ export default function CustomTripForm({ vehicleTypes = [] }: { vehicleTypes?: r
             {step === "route" && <TripRouteStep draft={draft} errors={errors} onChange={setDraft} />}
             {step === "review" && <TripReviewStep draft={draft} vehicleTypes={vehicleTypes} onEdit={changeStep} disabled={busy || uncertain} />}
           </fieldset>
-          {step === "review" && route && <TripQuoteSummary route={route} quote={quote} busy={busy} uncertain={uncertain} onQuote={requestQuote} onSubmit={submitBooking} />}
+          {step === "review" && route && <TripQuoteSummary operatorMode={Boolean(operator)} route={route} quote={quote} busy={busy} uncertain={uncertain} onQuote={requestQuote} onSubmit={submitBooking} />}
           {requestError && <Alert variant="danger" className="mt-5">{requestError}</Alert>}
           {needsLogin && <div className="mt-3 flex flex-wrap gap-3">
             <Button type="button" onClick={logIn}>Log in and continue</Button>

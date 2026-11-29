@@ -1,0 +1,2 @@
+.staff-operator-booking label:has(input[type="checkbox"]) { flex-direction: row; align-items: flex-start; gap: 10px; }
+.staff-operator-booking input[type="checkbox"] { width: 20px; min-height: 20px; flex-shrink: 0; padding: 0; }

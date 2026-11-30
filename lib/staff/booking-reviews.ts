@@ -1,3 +1,5 @@
+import { parseReviewClaim, type ReviewClaim } from "./review-claims";
+
 export const STAFF_BOOKING_REVIEW_PATH = "/api/staff/booking-reviews";
 
 export type StaffBookingReviewCustomer = {
@@ -26,6 +28,7 @@ export type OutsourcedDetails = {
 };
 
 export type StaffBookingReviewSummary = {
+  reviewClaim: ReviewClaim;
   id: string;
   bookingType: string;
   startDatetime: string;
@@ -146,6 +149,7 @@ function parseSummary(value: unknown): StaffBookingReviewSummary | null {
   const finalQuotedPrice = readNumber(value.finalQuotedPrice);
   const createdAt = readDateString(value.createdAt);
   const customer = parseCustomer(value.customer);
+  const reviewClaim = parseReviewClaim(value.reviewClaim);
   const vehicleType = parseVehicleType(value.vehicleType);
   const outsourcedDetails = value.outsourcedDetails === null
     ? null
@@ -159,7 +163,7 @@ function parseSummary(value: unknown): StaffBookingReviewSummary | null {
     passengerCount === null ||
     finalQuotedPrice === null ||
     !createdAt ||
-    !customer ||
+    !customer || !reviewClaim ||
     !vehicleType ||
     (value.outsourcedDetails !== null && !outsourcedDetails)
   ) {
@@ -175,6 +179,7 @@ function parseSummary(value: unknown): StaffBookingReviewSummary | null {
     finalQuotedPrice,
     createdAt,
     customer,
+    reviewClaim,
     vehicleType,
     outsourcedDetails,
   };
@@ -302,7 +307,7 @@ function parseReviewHistory(value: unknown): ReviewHistoryEvent[] {
     const offerVersion = item.offerVersion === null ? null : readNumber(item.offerVersion);
     if (!id || !action || !occurredAt || (offerVersion !== null && (!Number.isSafeInteger(offerVersion) || offerVersion < 1))) return [];
     const actorName = isRecord(item.actor) ? [item.actor.firstName, item.actor.lastName].filter(part => typeof part === 'string').join(' ').trim() : typeof item.actorName === 'string' ? item.actorName.trim() : '';
-    const allowed = ['vehicleModel', 'plateNumber', 'vehicleProvider', 'driverName', 'driverContact', 'agreedCost', 'customerQuotedPrice', 'customerTerms'];
+    const allowed = ['vehicleModel', 'plateNumber', 'vehicleProvider', 'driverName', 'driverContact', 'agreedCost', 'customerQuotedPrice', 'customerTerms', 'reason'];
     const snapshot = isRecord(item.snapshot) ? Object.fromEntries(Object.entries(item.snapshot).filter(([key, entry]) => allowed.includes(key) && typeof entry === 'string')) as Record<string, string> : null;
     return [{ id, action, occurredAt, offerVersion, actorName: actorName || 'Recorded account', snapshot }];
   });

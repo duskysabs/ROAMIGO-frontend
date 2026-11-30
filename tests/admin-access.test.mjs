@@ -33,8 +33,9 @@ async function harness(session, body, origin = "https://roamigo.example", resour
     "export const NextResponse = { json: (...args) => Response.json(...args) };",
     "export const instance = " + (++counter) + ";",
   ].join("\n"));
+  const policyUrl = await moduleSource('../lib/admin/payment-policy.ts', { './config': configUrl });
   const routeUrl = await moduleSource("../app/api/admin/[resource]/route.ts", {
-    "next/server": mockUrl, "@/lib/api/backend": mockUrl, "@/lib/auth/session": mockUrl, "@/lib/admin/config": configUrl,
+    "next/server": mockUrl, "@/lib/api/backend": mockUrl, "@/lib/auth/session": mockUrl, "@/lib/admin/config": configUrl, "@/lib/admin/payment-policy": policyUrl,
   });
   const route = await import(routeUrl);
   const mock = await import(mockUrl);
@@ -93,4 +94,26 @@ test("pricing switches require explicit confirmation and a bounded unique set of
   assert.equal(valid.response.status, 201);
   assert.equal(valid.calls[0][0], `admin/pricing-configurations/${id}/switch`);
   assert.deepEqual(JSON.parse(valid.calls[0][1].body), { expectedActiveIds: [previous] });
+});
+
+
+test('payment policy activation validates settings, reviewed version and confirmation', async () => {
+  const session = { status: 'authenticated', user: { role: 'ADMIN' } };
+  const values = { daysBefore: 3, cutoffMinute: 1020, lateBookingMode: 'REJECT', graceMinutes: 0, expectedActiveId: null };
+  for (const change of [{ ...values, daysBefore: 31 }, { ...values, cutoffMinute: 1440 }, { ...values, expectedActiveId: 'invalid' }, { ...values, lateBookingMode: 'GRACE', graceMinutes: 0 }, { ...values, timezone: 'UTC' }, { ...values, automaticCancellationEnabled: true }]) {
+    const denied = await harness(session, { operation: 'activate', values: change, confirmed: true }, undefined, 'payment-policy');
+    assert.equal(denied.response.status, 400); assert.equal(denied.calls.length, 0);
+  }
+  const unconfirmed = await harness(session, { operation: 'activate', values }, undefined, 'payment-policy');
+  assert.equal(unconfirmed.response.status, 400);
+  const valid = await harness(session, { operation: 'activate', values, confirmed: true }, undefined, 'payment-policy');
+  assert.equal(valid.response.status, 201);
+  assert.equal(valid.calls[0][0], 'admin/payment-policies/activate');
+  assert.deepEqual(JSON.parse(valid.calls[0][1].body), { ...values, confirmed: true });
+  for (const role of ['STAFF','CUSTOMER','DRIVER']) {
+    const denied = await harness({ status: 'authenticated', user: { role } }, { operation: 'activate', values, confirmed: true }, undefined, 'payment-policy');
+    assert.equal(denied.response.status, 403); assert.equal(denied.calls.length, 0);
+  }
+  const foreign = await harness(session, { operation: 'activate', values, confirmed: true }, 'https://foreign.example', 'payment-policy');
+  assert.equal(foreign.response.status, 403); assert.equal(foreign.calls.length, 0);
 });

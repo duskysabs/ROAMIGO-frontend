@@ -1,4 +1,4 @@
-export type AdminResource = "staff" | "vehicles" | "drivers" | "packages" | "pricing";
+export type AdminResource = "staff" | "vehicles" | "drivers" | "packages" | "pricing" | "payment-policy";
 export type AdminField = {
   name: string; label: string; kind?: "text" | "number" | "date" | "datetime-local" | "textarea" | "select";
   options?: readonly string[]; optional?: boolean; min?: number; max?: number; step?: string; maxLength?: number; hint?: string;
@@ -21,6 +21,7 @@ export const stopFields: readonly AdminField[] = [
   { ...number("longitude", "Longitude", -180, "any"), max: 180 }, number("defaultStopMinutes", "Stop duration (minutes)"),
 ].map(item => item.name === "latitude" ? { ...item, max: 90 } : item);
 export const adminResources: Record<AdminResource, AdminDefinition> = {
+  'payment-policy': { title: 'Payment Policy', description: 'Calendar-day deadlines for new bookings. Existing deadlines stay unchanged.', listPath: 'admin/payment-policies', actions: [{ id: 'activate', label: 'Activate payment policy', method: 'POST', path: 'admin/payment-policies/activate', fields: [number('daysBefore', 'Calendar days before departure'), number('cutoffMinute', 'Cutoff minute'), select('lateBookingMode', 'After-cutoff bookings', ['REJECT','GRACE']), number('graceMinutes', 'Grace minutes')], confirmation: 'Activate this policy for new bookings only.' }] },
   staff: { title: "Staff", description: "Onboard existing Auth identities and maintain employment records.", listPath: "admin/staff", paginated: true, actions: [
     { id: "create", label: "Create staff profile", method: "POST", path: "admin/staff", fields: [field("userId", "Auth user ID", { hint: "An existing Supabase Auth account without an application profile is required." }), ...staffProfile] },
     { id: "edit", label: "Edit profile", method: "PATCH", path: "admin/staff/:id/profile", record: true, fields: staffProfile },

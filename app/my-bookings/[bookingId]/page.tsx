@@ -118,6 +118,7 @@ export default async function BookingDetailPage({
           <BookingStatusBadge status={booking.bookingStatus} />
         </header>
         {process.env.PAYMONGO_TEST_UI_ENABLED === "true" && booking.salesChannel === "ONLINE" && booking.bookingStatus === "AWAITING_PAYMENT" && !booking.paymentStates.some(state => ["PAID", "CONFIRMED", "REFUNDED"].includes(state)) ? <PaymongoCheckout bookingId={booking.id} pending={booking.paymentStates.includes("PENDING")} /> : null}
+        {booking.paymentDueAt && <p className="mt-4 rounded-xl border border-border p-4">Full payment due: <strong>{new Date(booking.paymentDueAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'long', timeStyle: 'short' })}</strong> (Asia/Manila)</p>}
         <CustomerOfferReview key={booking.outsourcedOffer?.version ?? "pending"} bookingId={booking.id} offer={booking.outsourcedOffer} amount={booking.finalQuotedPrice} status={booking.bookingStatus} />
 
         <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,0.75fr)]">

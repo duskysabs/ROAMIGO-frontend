@@ -1,5 +1,7 @@
 import { isRecord } from "@/lib/auth/types";
 
+import { parseReviewOffer, type ReviewOffer } from "./review-consent";
+
 export type BookingStop = {
   sequenceNumber: number;
   stopType: string;
@@ -27,6 +29,7 @@ export type BookingRecord = {
   assignmentStates: string[];
   cancellationState: string | null;
   refundStates: string[];
+  outsourcedOffer: ReviewOffer | null;
 };
 
 export type BookingPage = {
@@ -95,6 +98,8 @@ export function parseBookingRecord(value: unknown): BookingRecord | null {
       return null;
     }
 
+    const outsourcedOffer = value.outsourcedDetails == null ? null : parseReviewOffer(value.outsourcedDetails);
+    if (value.outsourcedDetails != null && !outsourcedOffer) return null;
     const tourPackage = isRecord(value.tourPackage)
       ? {
           id: requiredString(value.tourPackage.id),
@@ -104,6 +109,7 @@ export function parseBookingRecord(value: unknown): BookingRecord | null {
 
     return {
       id: requiredString(value.id),
+      outsourcedOffer,
       bookingType: requiredString(value.bookingType),
       bookingStatus: requiredString(value.bookingStatus),
       startDatetime: requiredDateString(value.startDatetime),

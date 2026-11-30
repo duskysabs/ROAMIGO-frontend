@@ -1,3 +1,4 @@
+import CustomerOfferReview from "@/components/bookings/CustomerOfferReview";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import BookingStatusBadge from "@/components/bookings/BookingStatusBadge";
@@ -115,6 +116,7 @@ export default async function BookingDetailPage({
           </div>
           <BookingStatusBadge status={booking.bookingStatus} />
         </header>
+        <CustomerOfferReview key={booking.outsourcedOffer?.version ?? "pending"} bookingId={booking.id} offer={booking.outsourcedOffer} amount={booking.finalQuotedPrice} status={booking.bookingStatus} />
 
         <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,0.75fr)]">
           <div className="space-y-6">

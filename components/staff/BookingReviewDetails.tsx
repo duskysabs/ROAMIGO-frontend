@@ -40,6 +40,7 @@ export default function BookingReviewDetails({ id }: { id: string }) {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [rejecting, setRejecting] = useState(false);
+  const [staleOffer, setStaleOffer] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -74,14 +75,19 @@ export default function BookingReviewDetails({ id }: { id: string }) {
   }, [id, requestKey, router]);
 
   function reload() {
+    setStaleOffer(false);
+    setFormError("");
     setState({ status: "loading" });
     setRequestKey(key => key + 1);
   }
 
   async function submitOutsourcedDetails(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (state.status !== "ready" || saving || staleOffer) return;
     const form = new FormData(event.currentTarget);
     const input = parseOutsourcedDetailsInput({
+      expectedVersion: state.review.outsourcedDetails?.version ?? 0,
+      customerTerms: form.get("customerTerms"),
       vehicleProvider: form.get("vehicleProvider"),
       vehicleModel: form.get("vehicleModel"),
       plateNumber: form.get("plateNumber"),
@@ -105,6 +111,10 @@ export default function BookingReviewDetails({ id }: { id: string }) {
       if (response.status === 401) {
         router.push(`/auth/login?next=${encodeURIComponent(`/staff/bookings/${id}`)}`);
         return;
+      }
+      if (response.status === 409) {
+        setStaleOffer(true);
+        throw new Error("The offer changed. Reload the review and check the latest details before saving.");
       }
       if (!response.ok) throw new Error(await responseMessage(response, "Unable to save the outsourced transport details."));
       announce("Outsourced transport details saved. The customer can now review the option.");
@@ -221,12 +231,24 @@ export default function BookingReviewDetails({ id }: { id: string }) {
             <label>Agreed outsourcing cost (PHP)<input name="agreedCost" type="number" required min="0" step="0.01" defaultValue={details?.agreedCost ?? ""} /></label>
             {details ? <p className="staff-footnote">Last recorded {formatDateTime(details.recordedAt)}. The agreed cost is visible only to staff.</p> : null}
             {formError ? <p className="staff-error" role="alert">{formError}</p> : null}
+            <label>Customer-facing terms<textarea name="customerTerms" required maxLength={2000} rows={4} defaultValue={details?.customerTerms ?? ""} placeholder="Explain inclusions, pickup arrangements and any conditions the Customer must review." /></label>
+            <p className="staff-footnote">Saving a changed offer requires the Customer to review the new version.</p>
             <div className="staff-action-row">
-              <Button type="submit" className="staff-button" disabled={saving}>{saving ? "Saving..." : details ? "Update details" : "Save details"}</Button>
+              {staleOffer ? <Button type="button" variant="outline" className="staff-button" onClick={reload}>Reload review</Button> : null}
+              <Button type="submit" className="staff-button" disabled={saving || staleOffer}>{saving ? "Saving..." : details ? "Update details" : "Save details"}</Button>
               <Button type="button" variant="outline" className="staff-button" disabled={saving} onClick={() => { setFormError(""); setRejecting(true); }}>Reject review</Button>
             </div>
           </form>
         </Panel>
+        <Panel title="Offer and decision history"><div className="staff-form-pad">
+          {review.reviewEvents.length ? <ol className="space-y-4">{review.reviewEvents.map(item => <li key={item.id} className="border-b border-border pb-4 last:border-0">
+            <strong>{item.action.replaceAll('_', ' ').toLowerCase()}{item.offerVersion ? ' (version ' + item.offerVersion + ')' : ''}</strong>
+            <p className="staff-footnote">{item.actorName} · {formatDateTime(item.occurredAt)}</p>
+            {item.snapshot && <details className="mt-2"><summary>View recorded details</summary><dl className="mt-3 space-y-2 text-sm">
+              {([['Provider', 'vehicleProvider'], ['Vehicle', 'vehicleModel'], ['Plate', 'plateNumber'], ['Driver', 'driverName'], ['Driver contact', 'driverContact'], ['Internal cost (PHP)', 'agreedCost'], ['Customer quote (PHP)', 'customerQuotedPrice'], ['Customer terms', 'customerTerms']] as const).map(([label, key]) => item.snapshot?.[key] !== undefined ? <div key={key}><dt className="font-semibold">{label}</dt><dd className="whitespace-pre-wrap">{item.snapshot[key] || 'None recorded'}</dd></div> : null)}
+            </dl></details>}
+          </li>)}</ol> : <p className="staff-footnote">No versioned history was returned for this review.</p>}
+        </div></Panel>
         <Panel title="What happens next">
           <div className="staff-form-pad">
             <p className="staff-footnote">After outsourced details are saved, the customer can approve the option and continue to payment, or reject it and cancel the booking.</p>

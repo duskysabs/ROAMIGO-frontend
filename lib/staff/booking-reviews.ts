@@ -13,6 +13,8 @@ export type StaffBookingReviewVehicleType = {
 };
 
 export type OutsourcedDetails = {
+  version: number;
+  customerTerms: string;
   id: string;
   vehicleProvider: string;
   vehicleModel: string;
@@ -46,8 +48,11 @@ export type StaffBookingReviewStop = {
   plannedStopMinutes: number | null;
 };
 
+export type ReviewHistoryEvent = { id: string; action: string; offerVersion: number | null; occurredAt: string; actorName: string; snapshot: Record<string, string> | null };
+
 export type StaffBookingReviewDetail = StaffBookingReviewSummary & {
   bookingStatus: string;
+  reviewEvents: ReviewHistoryEvent[];
   notes: string | null;
   totalDistanceKm: number;
   estimatedDurationMinutes: number;
@@ -56,6 +61,8 @@ export type StaffBookingReviewDetail = StaffBookingReviewSummary & {
 };
 
 export type OutsourcedDetailsInput = {
+  expectedVersion: number;
+  customerTerms: string;
   vehicleProvider: string;
   vehicleModel: string;
   plateNumber: string;
@@ -121,9 +128,11 @@ export function parseOutsourcedDetails(value: unknown): OutsourcedDetails | null
   const driverContact = readString(value.driverContact);
   const agreedCost = readNumber(value.agreedCost);
   const recordedAt = readDateString(value.recordedAt);
+  const version = readNumber(value.version);
+  const customerTerms = typeof value.customerTerms === "string" ? value.customerTerms : null;
 
-  return id && vehicleProvider && vehicleModel && plateNumber && driverName && driverContact && agreedCost !== null && recordedAt
-    ? { id, vehicleProvider, vehicleModel, plateNumber, driverName, driverContact, agreedCost, recordedAt }
+  return id && vehicleProvider && vehicleModel && plateNumber && driverName && driverContact && agreedCost !== null && recordedAt && version !== null && Number.isSafeInteger(version) && version > 0 && customerTerms !== null
+    ? { id, vehicleProvider, vehicleModel, plateNumber, driverName, driverContact, agreedCost, recordedAt, version, customerTerms }
     : null;
 }
 
@@ -225,6 +234,7 @@ export function parseStaffBookingReviewDetail(value: unknown): StaffBookingRevie
 
   return {
     ...summary,
+    reviewEvents: parseReviewHistory(value.reviewEvents),
     bookingStatus,
     notes,
     totalDistanceKm,
@@ -254,7 +264,10 @@ export function parseOutsourcedDetailsInput(value: unknown): OutsourcedDetailsIn
     return null;
   }
 
-  return { vehicleProvider, vehicleModel, plateNumber, driverName, driverContact, agreedCost };
+  const expectedVersion = readNumber(value.expectedVersion);
+  const customerTerms = typeof value.customerTerms === "string" ? value.customerTerms.trim() : "";
+  if (expectedVersion === null || !Number.isSafeInteger(expectedVersion) || expectedVersion < 0 || !customerTerms || customerTerms.length > 2000) return null;
+  return { vehicleProvider, vehicleModel, plateNumber, driverName, driverContact, agreedCost, expectedVersion, customerTerms };
 }
 
 export function formatBookingType(value: string): string {
@@ -279,4 +292,18 @@ export function formatDateTime(value: string): string {
 
 export function formatMoney(value: number): string {
   return new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(value);
+}
+
+function parseReviewHistory(value: unknown): ReviewHistoryEvent[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap(item => {
+    if (!isRecord(item)) return [];
+    const id = readString(item.id); const action = readString(item.action); const occurredAt = readDateString(item.occurredAt);
+    const offerVersion = item.offerVersion === null ? null : readNumber(item.offerVersion);
+    if (!id || !action || !occurredAt || (offerVersion !== null && (!Number.isSafeInteger(offerVersion) || offerVersion < 1))) return [];
+    const actorName = isRecord(item.actor) ? [item.actor.firstName, item.actor.lastName].filter(part => typeof part === 'string').join(' ').trim() : typeof item.actorName === 'string' ? item.actorName.trim() : '';
+    const allowed = ['vehicleModel', 'plateNumber', 'vehicleProvider', 'driverName', 'driverContact', 'agreedCost', 'customerQuotedPrice', 'customerTerms'];
+    const snapshot = isRecord(item.snapshot) ? Object.fromEntries(Object.entries(item.snapshot).filter(([key, entry]) => allowed.includes(key) && typeof entry === 'string')) as Record<string, string> : null;
+    return [{ id, action, occurredAt, offerVersion, actorName: actorName || 'Recorded account', snapshot }];
+  });
 }

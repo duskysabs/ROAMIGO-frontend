@@ -12,6 +12,7 @@ export type BookingStop = {
 };
 
 export type BookingRecord = {
+  salesChannel: "ONLINE" | "FACE_TO_FACE" | "LEGACY_UNKNOWN";
   id: string;
   bookingType: string;
   bookingStatus: string;
@@ -110,6 +111,7 @@ export function parseBookingRecord(value: unknown): BookingRecord | null {
     return {
       id: requiredString(value.id),
       outsourcedOffer,
+      salesChannel: value.salesChannel === "ONLINE" ? "ONLINE" : value.salesChannel === "FACE_TO_FACE" ? "FACE_TO_FACE" : "LEGACY_UNKNOWN",
       bookingType: requiredString(value.bookingType),
       bookingStatus: requiredString(value.bookingStatus),
       startDatetime: requiredDateString(value.startDatetime),

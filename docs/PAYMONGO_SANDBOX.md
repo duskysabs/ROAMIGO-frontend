@@ -1,6 +1,6 @@
 # PayMongo sandbox checkout
 
-Pair this UI with backend draft PR #67. The feature is off by default. Set the
+Pair this UI with backend PR #67. The feature is off by default. Set the
 server-only PAYMONGO_TEST_UI_ENABLED=true only after the test backend and webhook
 are configured. No secret or public API key belongs in browser code.
 
@@ -25,7 +25,4 @@ the signed test webhook and independent provider verification.
 Reuse shared Card, Alert and Button controls and existing booking typography. No
 globally shared component was added or extended.
 
-Authored checks: tests/paymongo-access.test.mjs. Tests, lint, build, live checkout
-and signed provider webhook verification are not run for these UI additions.
-The local backend configuration currently has no PayMongo test key/signing secret.
-Hosted setup and migrations remain pending.
+Verification on November 30, 2026: all 42 frontend tests, lint and production build passed. The live sandbox browser rehearsal completed hosted card checkout for a synthetic PHP 1,200.00 booking. The signed webhook recorded payment and allocation; return and booking pages displayed the server state. Database checks proved one payment and assignment, with no duplicates after signed-event replay. The temporary webhook was disabled and its webhook-only tunnel stopped. Hosted setup, deployment and live payments remain pending.

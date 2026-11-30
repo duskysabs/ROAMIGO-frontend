@@ -28,3 +28,18 @@ npm run build
 These check proxy role/origin/field/confirmation restrictions and compilation.
 Backend generation/migration, calendar and concurrency checks are separate. No
 hosted configuration, key, deployment or automatic cancellation is introduced.
+
+## Verified local rehearsal
+
+On November 30, 2026, the user ran 12 frontend tests, lint and build successfully.
+Local browser verification passed for Admin confirmation/back, activation,
+active/history tables and a subsequent version replacement. Customer booking
+details retained the original three-day deadline at June 29, 2099 16:30
+Asia/Manila after a four-day policy was activated. The booking was explicitly
+seeded with the production calculator; this browser fixture alone does not prove
+public booking submission. Backend snapshot tests cover that integration.
+
+Backend follow-up corrected advisory-lock result deserialization; 24 focused unit
+tests, lint/build and all 28 PostgreSQL cases passed with 17 fresh local migrations.
+Stored evidence verified unchanged booking policy/deadline and activation/retirement
+audits. No hosted database changed. Automatic cancellation remains disabled.

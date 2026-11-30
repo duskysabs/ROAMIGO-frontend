@@ -155,7 +155,7 @@ export default function BookingWizard({
 
   async function submitBookingRequest() {
     if (!quote || bookingRequestInFlight.current || (operator && !uncertain && confirmedQuote !== quote.quoteId)) return;
-    if (operator && !uncertain && Date.parse(quote.expiresAt) <= Date.now()) { setRequestError("The quote expired. Edit preferences and request a fresh quote."); return; }
+    if (!uncertain && Date.parse(quote.expiresAt) <= Date.now()) { setRequestError("The quote expired. Edit preferences and request a fresh quote."); return; }
     bookingRequestInFlight.current = true;
     setIsSubmitting(true);
     setRequestError(null);
@@ -173,15 +173,9 @@ export default function BookingWizard({
         body: JSON.stringify(bookingCommand.current),
       });
       const body = await response.json().catch(() => null);
-      if (response.status === 401 && operator) { setUncertain(true); setRequestError("Log in in another tab, then retry this same submission."); return; }
-      if (response.status === 401) {
-        router.push(
-          "/auth/login?next=" + encodeURIComponent(window.location.pathname),
-        );
-        return;
-      }
+      if (response.status === 401) { setUncertain(true); setRequestError("Log in in another tab, then retry this same submission here."); return; }
       if (!response.ok || !isSubmittedBooking(body)) {
-        if (operator && (response.status >= 500 || response.ok)) setUncertain(true);
+        if (response.status >= 500 || response.ok) setUncertain(true);
         setRequestError(
           (body as ErrorBody | null)?.message ??
             "Unable to submit the booking request. Please try again.",
@@ -191,7 +185,7 @@ export default function BookingWizard({
       setBooking(body);
       setStep("submitted");
     } catch {
-      if (operator) setUncertain(true);
+      setUncertain(true);
       setRequestError("Unable to reach the booking service. Retry the same request to recover its result.");
     } finally {
       bookingRequestInFlight.current = false;
@@ -259,10 +253,11 @@ export default function BookingWizard({
                   ["Passengers", String(draft.passengerCount ?? "")],
                   ["Pickup location", draft.pickupLocation],
                   ["Vehicle preference", selectedVehicle?.name ?? ""],
+                  ...(draft.specialRequests.trim() ? [["Special requests", draft.specialRequests.trim()]] : []),
                 ].map(([label, value]) => (
                   <div key={label}>
                     <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="mt-1 font-medium text-foreground">{value}</dd>
+                    <dd className="mt-1 whitespace-pre-wrap break-words font-medium text-foreground">{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -305,9 +300,10 @@ export default function BookingWizard({
               Edit Preferences
             </Button>
             {operator && quote && !uncertain && <label><input type="checkbox" checked={confirmedQuote === quote.quoteId} onChange={event => setConfirmedQuote(event.target.checked ? quote.quoteId : "")} />I reviewed the Customer, schedule, package and quote. Payment and assignment remain separate.</label>}
-            {operator && uncertain && <p role="alert">The result is uncertain. Retry this submission with the same quote and reference before starting another booking.</p>}
+            {uncertain && <p role="alert">The result is uncertain. Retry this submission with the same quote and reference before starting another booking.</p>}
+            {uncertain && !operator && <Button href="/my-bookings" variant="outline" target="_blank">Check My Bookings</Button>}
             <Button type="button" size="lg" disabled={isSubmitting || Boolean(operator && !uncertain && quote && confirmedQuote !== quote.quoteId)} onClick={submitBookingRequest}>
-              {isSubmitting ? "Submitting..." : "Submit Booking Request"}
+              {isSubmitting ? (uncertain ? "Checking request..." : "Submitting...") : uncertain ? "Retry same submission" : "Submit Booking Request"}
             </Button>
           </div>
         </div>

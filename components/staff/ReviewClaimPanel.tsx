@@ -14,12 +14,13 @@ export default function ReviewClaimPanel({ bookingId, claim, actorUserId, isAdmi
   async function submit(action: ReviewClaimOperation, reason?: string) {
     if (busy || saving || needsReload) return;
     setSaving(true); onBusyChange(true); setError('');
+    let mustReload = false;
     try {
       const response = await fetch('/api/staff/booking-reviews/' + bookingId + '/claims/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expectedVersion: claim.version, ...(reason ? { reason } : {}) }) });
       if (!response.ok || !parseReviewClaim(await response.json())) throw new Error('The action could not be confirmed. Reload to check the current handler.');
       setOperation(null); onReload();
-    } catch (failure) { setNeedsReload(true); setError(failure instanceof Error ? failure.message : 'Reload to check the current handler.'); }
-    finally { setSaving(false); onBusyChange(false); }
+    } catch (failure) { mustReload = true; setNeedsReload(true); setError(failure instanceof Error ? failure.message : 'Reload to check the current handler.'); }
+    finally { setSaving(false); onBusyChange(mustReload); }
   }
   function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

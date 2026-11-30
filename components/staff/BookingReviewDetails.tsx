@@ -77,6 +77,7 @@ export default function BookingReviewDetails({ id, actorUserId, isAdmin }: { id:
   }, [id, requestKey, router]);
 
   function reload() {
+    setClaimBusy(false);
     setStaleOffer(false);
     setFormError("");
     setState({ status: "loading" });

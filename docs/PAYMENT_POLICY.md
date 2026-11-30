@@ -16,8 +16,7 @@ booking details show a valid stored payment deadline in Asia/Manila. No policy
 means no invented deadline. Automatic cancellation and reminders are explicitly
 disabled; activation does not imply those workers exist.
 
-Verification: source/diff review only. Frontend tests, lint, build and browser
-checks are NOT RUN for this slice. From this frontend checkout:
+Verification passed as detailed below. To repeat the focused frontend checks:
 
 ```bash
 node --test tests/admin-access.test.mjs tests/auth-integration.test.mjs
@@ -26,7 +25,7 @@ npm run build
 ```
 
 These check proxy role/origin/field/confirmation restrictions and compilation.
-Backend generation/migration, calendar and concurrency checks are separate. No
+Backend generation, migration and concurrency evidence is recorded below. No
 hosted configuration, key, deployment or automatic cancellation is introduced.
 
 ## Verified local rehearsal

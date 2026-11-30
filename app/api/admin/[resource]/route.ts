@@ -54,7 +54,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ res
     if (policyActivation && !validPolicyValues(values)) return json({ message: 'Review the payment policy settings and current version.' }, 400);
     const pricingSwitch = resource === "pricing" && action.id === "switch";
     if (pricingSwitch && (!Array.isArray(values.expectedActiveIds) || values.expectedActiveIds.length > 100 || values.expectedActiveIds.some(id => typeof id !== "string" || !uuid.test(id)) || new Set(values.expectedActiveIds).size !== values.expectedActiveIds.length)) return json({ message: "Refresh pricing and review the configurations being replaced." }, 400);
-    const allowed = new Set([...action.fields.map(field => field.name), ...(action.stops ? ["stops"] : []), ...(pricingSwitch ? ["expectedActiveIds"] : []), ...(policyActivation ? ["expectedActiveId"] : [])]);
+    const allowed = new Set([...action.fields.map(field => field.name), ...(action.stops ? ["stops"] : []), ...(pricingSwitch ? ["expectedActiveIds"] : []), ...(policyActivation ? ["expectedActiveId", "automaticCancellationEnabled"] : [])]);
     if (Object.keys(values).some(key => !allowed.has(key))) return json({ message: "Unexpected form field." }, 400);
     if (action.stops && (!Array.isArray(values.stops) || values.stops.length < 2 || values.stops.length > 30 || values.stops.some(stop => !isRecord(stop) || Object.keys(stop).some(key => ![...stopFields.map(field => field.name), "stopType"].includes(key))))) return json({ message: "Use a route with 2 to 30 valid stops." }, 400);
     const path = action.path.replace(":id", encodeURIComponent(typeof body.id === "string" ? body.id : ""));

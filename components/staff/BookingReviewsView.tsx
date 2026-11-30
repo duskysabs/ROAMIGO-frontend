@@ -132,7 +132,7 @@ export default function BookingReviewsView() {
       {state.status === "ready" ? <>
         <div className="staff-table-wrap staff-responsive-table">
           <table className="staff-table booking-table">
-            <thead><tr>{["Booking ID", "Customer", "Booking Type", "Schedule", "Passengers", "Requested Vehicle", "Fulfillment", "Action"].map(title => <th key={title}>{title}</th>)}</tr></thead>
+            <thead><tr>{["Booking ID", "Customer", "Booking Type", "Schedule", "Passengers", "Requested Vehicle", "Fulfillment", "Handler", "Action"].map(title => <th key={title}>{title}</th>)}</tr></thead>
             <tbody>{visible.map(review => <tr key={review.id}>
               <td data-label="Booking ID"><strong>{review.id}</strong><small>{formatMoney(review.finalQuotedPrice)}</small></td>
               <td data-label="Customer"><strong>{customerName(review.customer)}</strong><small>{review.customer.phoneNumber ?? "No phone number"}</small></td>
@@ -141,7 +141,8 @@ export default function BookingReviewsView() {
               <td data-label="Passengers">{review.passengerCount}</td>
               <td data-label="Requested Vehicle">{formatVehicleType(review.vehicleType.vehicleType)}</td>
               <td data-label="Fulfillment"><Badge status={review.outsourcedDetails ? "Details recorded" : "Resources needed"} /></td>
-              <td data-label="Action"><Button href={`/staff/bookings/${review.id}`} size="sm" variant="outline" className="staff-button">Review</Button></td>
+              <td data-label="Handler">{review.reviewClaim.claimedBy ? [review.reviewClaim.claimedBy.firstName, review.reviewClaim.claimedBy.lastName].join(" ") : "Unclaimed"}</td>
+                  <td data-label="Action"><Button href={`/staff/bookings/${review.id}`} size="sm" variant="outline" className="staff-button">Review</Button></td>
             </tr>)}</tbody>
           </table>
           {!filtered.length ? <Empty text="No pending booking reviews match the current filters." /> : null}

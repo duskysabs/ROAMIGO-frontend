@@ -60,7 +60,7 @@ test('Customer proxy forwards only the known endpoint, displayed version and ser
 });
 
 test('Staff history retains actor names across the server and client parsing boundaries', async () => {
-  const { parseStaffBookingReviewDetail } = await import(await moduleSource('../lib/staff/booking-reviews.ts'));
+  const { parseStaffBookingReviewDetail } = await import(await moduleSource('../lib/staff/booking-reviews.ts', { './review-claims': await moduleSource('../lib/staff/review-claims.ts') }));
   const detail = { id, bookingType: 'CUSTOM_TRIP', bookingStatus: 'BOOKING_REVIEW', startDatetime: '2099-05-01T08:00:00Z', endDatetime: '2099-05-01T10:00:00Z', passengerCount: 4, finalQuotedPrice: '1200.00', createdAt: '2026-11-30T00:00:00Z', customer: { userId: id, firstName: 'Synthetic', lastName: 'Customer', phoneNumber: null }, vehicleType: { id, vehicleType: 'VAN' }, outsourcedDetails: null, totalDistanceKm: '10.00', estimatedDurationMinutes: 120, stops: [], tourPackage: null, notes: null, reviewEvents: [{ id, action: 'OFFER_RECORDED', offerVersion: 1, occurredAt: '2026-11-30T00:00:00Z', actor: { firstName: 'Consent', lastName: 'Operator' }, snapshot: { vehicleProvider: 'Synthetic provider', agreedCost: '1000.00' } }] };
   const serverResult = parseStaffBookingReviewDetail(detail);
   assert.ok(serverResult);

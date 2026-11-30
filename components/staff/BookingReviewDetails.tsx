@@ -14,6 +14,7 @@ import {
   parseStaffBookingReviewDetail,
   type StaffBookingReviewDetail,
 } from "@/lib/staff/booking-reviews";
+import ReviewClaimPanel from "./ReviewClaimPanel";
 import { useStaff } from "./StaffProvider";
 import { Badge, Empty, Modal, PageHeading, Panel } from "./StaffUI";
 
@@ -32,12 +33,13 @@ async function responseMessage(response: Response, fallback: string): Promise<st
   }
 }
 
-export default function BookingReviewDetails({ id }: { id: string }) {
+export default function BookingReviewDetails({ id, actorUserId, isAdmin }: { id: string; actorUserId: string; isAdmin: boolean }) {
   const router = useRouter();
   const { announce } = useStaff();
   const [state, setState] = useState<DetailState>({ status: "loading" });
   const [requestKey, setRequestKey] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [claimBusy, setClaimBusy] = useState(false);
   const [formError, setFormError] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const [staleOffer, setStaleOffer] = useState(false);
@@ -75,6 +77,7 @@ export default function BookingReviewDetails({ id }: { id: string }) {
   }, [id, requestKey, router]);
 
   function reload() {
+    setClaimBusy(false);
     setStaleOffer(false);
     setFormError("");
     setState({ status: "loading" });
@@ -83,7 +86,7 @@ export default function BookingReviewDetails({ id }: { id: string }) {
 
   async function submitOutsourcedDetails(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (state.status !== "ready" || saving || staleOffer) return;
+    if (state.status !== "ready" || saving || claimBusy || staleOffer || state.review.reviewClaim.claimedByUserId !== actorUserId) return;
     const form = new FormData(event.currentTarget);
     const input = parseOutsourcedDetailsInput({
       expectedVersion: state.review.outsourcedDetails?.version ?? 0,
@@ -114,7 +117,7 @@ export default function BookingReviewDetails({ id }: { id: string }) {
       }
       if (response.status === 409) {
         setStaleOffer(true);
-        throw new Error("The offer changed. Reload the review and check the latest details before saving.");
+        throw new Error("The offer or handler changed. Reload the review and check the latest details before saving.");
       }
       if (!response.ok) throw new Error(await responseMessage(response, "Unable to save the outsourced transport details."));
       announce("Outsourced transport details saved. The customer can now review the option.");
@@ -128,6 +131,7 @@ export default function BookingReviewDetails({ id }: { id: string }) {
 
   async function submitRejection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (state.status !== "ready" || saving || claimBusy || state.review.reviewClaim.claimedByUserId !== actorUserId) return;
     const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
     if (!reason || reason.length > 2000) {
       setFormError("Enter a rejection reason of 2,000 characters or fewer.");
@@ -171,6 +175,7 @@ export default function BookingReviewDetails({ id }: { id: string }) {
 
   const { review } = state;
   const details = review.outsourcedDetails;
+  const canProcess = review.reviewClaim.claimedByUserId === actorUserId;
   const formKey = details?.recordedAt ?? "new-option";
 
   return <>
@@ -186,6 +191,7 @@ export default function BookingReviewDetails({ id }: { id: string }) {
       <div><small>Submitted</small><strong>{formatDateTime(review.createdAt)}</strong></div>
       <div><small>Customer</small><strong>{customerName(review.customer)}</strong></div>
     </div>
+    <ReviewClaimPanel key={review.reviewClaim.version} bookingId={id} claim={review.reviewClaim} actorUserId={actorUserId} isAdmin={isAdmin} busy={saving || rejecting} onBusyChange={setClaimBusy} onReload={reload} />
     <div className="staff-review-layout">
       <div className="staff-stack">
         <Panel title="Trip details">
@@ -222,7 +228,7 @@ export default function BookingReviewDetails({ id }: { id: string }) {
           title={details ? "Update outsourced transport" : "Record outsourced transport"}
           subtitle="The customer will review the vehicle and driver after these details are saved."
         >
-          <form key={formKey} className="staff-form-pad staff-review-form" onSubmit={submitOutsourcedDetails}>
+          <form key={formKey} className="staff-form-pad" onSubmit={submitOutsourcedDetails}><fieldset className="staff-review-form" disabled={!canProcess || saving || claimBusy}>
             <label>Vehicle provider<input name="vehicleProvider" required maxLength={150} defaultValue={details?.vehicleProvider ?? ""} /></label>
             <label>Vehicle model<input name="vehicleModel" required maxLength={150} defaultValue={details?.vehicleModel ?? ""} /></label>
             <label>Plate number<input name="plateNumber" required maxLength={30} defaultValue={details?.plateNumber ?? ""} /></label>
@@ -238,14 +244,14 @@ export default function BookingReviewDetails({ id }: { id: string }) {
               <Button type="submit" className="staff-button" disabled={saving || staleOffer}>{saving ? "Saving..." : details ? "Update details" : "Save details"}</Button>
               <Button type="button" variant="outline" className="staff-button" disabled={saving} onClick={() => { setFormError(""); setRejecting(true); }}>Reject review</Button>
             </div>
-          </form>
+          </fieldset></form>
         </Panel>
         <Panel title="Offer and decision history"><div className="staff-form-pad">
           {review.reviewEvents.length ? <ol className="space-y-4">{review.reviewEvents.map(item => <li key={item.id} className="border-b border-border pb-4 last:border-0">
             <strong>{item.action.replaceAll('_', ' ').toLowerCase()}{item.offerVersion ? ' (version ' + item.offerVersion + ')' : ''}</strong>
             <p className="staff-footnote">{item.actorName} · {formatDateTime(item.occurredAt)}</p>
             {item.snapshot && <details className="mt-2"><summary>View recorded details</summary><dl className="mt-3 space-y-2 text-sm">
-              {([['Provider', 'vehicleProvider'], ['Vehicle', 'vehicleModel'], ['Plate', 'plateNumber'], ['Driver', 'driverName'], ['Driver contact', 'driverContact'], ['Internal cost (PHP)', 'agreedCost'], ['Customer quote (PHP)', 'customerQuotedPrice'], ['Customer terms', 'customerTerms']] as const).map(([label, key]) => item.snapshot?.[key] !== undefined ? <div key={key}><dt className="font-semibold">{label}</dt><dd className="whitespace-pre-wrap">{item.snapshot[key] || 'None recorded'}</dd></div> : null)}
+              {([['Provider', 'vehicleProvider'], ['Vehicle', 'vehicleModel'], ['Plate', 'plateNumber'], ['Driver', 'driverName'], ['Driver contact', 'driverContact'], ['Internal cost (PHP)', 'agreedCost'], ['Customer quote (PHP)', 'customerQuotedPrice'], ['Customer terms', 'customerTerms'], ['Handling reason', 'reason']] as const).map(([label, key]) => item.snapshot?.[key] !== undefined ? <div key={key}><dt className="font-semibold">{label}</dt><dd className="whitespace-pre-wrap">{item.snapshot[key] || 'None recorded'}</dd></div> : null)}
             </dl></details>}
           </li>)}</ol> : <p className="staff-footnote">No versioned history was returned for this review.</p>}
         </div></Panel>

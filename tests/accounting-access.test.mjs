@@ -115,3 +115,25 @@ test("backend requests preserve an explicit response deadline and supply a defau
     else process.env.BACKEND_API_URL = previousUrl;
   }
 });
+
+
+test('overdue queue is read-only, bounded and restricted to verified operators', async () => {
+  for (const role of ['CUSTOMER','DRIVER',null]) {
+    const denied = await harness(role, undefined, undefined, 'deadlines');
+    assert.equal(denied.response.status, role ? 403 : 401); assert.equal(denied.calls.length, 0);
+  }
+  const read = await harness('STAFF', undefined, undefined, 'deadlines');
+  assert.equal(read.response.status, 200); assert.equal(read.calls[0][0], 'staff/payment-deadlines/overdue?limit=20');
+  const write = await harness('ADMIN', receipt, undefined, 'deadlines');
+  assert.equal(write.response.status, 400); assert.equal(write.calls.length, 0);
+  const invalid = await harness('ADMIN', undefined, undefined, 'deadlines', '?now=2099-01-01');
+  assert.equal(invalid.response.status, 400); assert.equal(invalid.calls.length, 0);
+});
+
+test('overdue parsing preserves financial review without exposing provider secrets', async () => {
+  const { parseOverduePage } = await import(await moduleSource('../lib/accounting/deadlines.ts', { './live': liveUrl }));
+  const row = { bookingId: id, paymentDueAt: '2026-11-01T00:00:00Z', startDatetime: '2099-01-01T00:00:00Z', salesChannel: 'ONLINE', providerReview: 'KNOWN_SESSION', paymentStates: ['PAID'], requiresFinancialReview: true, allocationReviewRequired: false, sessionId: 'private-session' };
+  const parsed = parseOverduePage({ items: [row], nextCursor: null });
+  assert.equal(parsed.items[0].requiresFinancialReview, true); assert.equal('sessionId' in parsed.items[0], false);
+  assert.equal(parseOverduePage({ items: [{ ...row, paymentDueAt: 'invalid' }], nextCursor: null }), null);
+});

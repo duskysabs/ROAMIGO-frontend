@@ -27,12 +27,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ reso
   try {
     const headers = await credentials();
     const { resource } = await params;
-    if (resource !== "payments" && resource !== "assignments") return json({ message: "Unknown accounting queue." }, 404);
+    if (resource !== "payments" && resource !== "assignments" && resource !== "deadlines") return json({ message: "Unknown accounting queue." }, 404);
     const search = new URL(request.url).searchParams;
     if ([...search.keys()].some(key => key !== "cursor") || search.getAll("cursor").length > 1) return json({ message: "Invalid queue parameters." }, 400);
     const cursor = search.get("cursor");
     if (cursor !== null && !uuidPattern.test(cursor)) return json({ message: "Invalid queue cursor." }, 400);
-    const path = resource === "payments" ? "staff/payment-reviews" : "staff/assignment-requests";
+    const path = resource === "payments" ? "staff/payment-reviews" : resource === "deadlines" ? "staff/payment-deadlines/overdue" : "staff/assignment-requests";
     return json(await backendRequest(path + "?limit=20" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""), { headers }));
   } catch (error) { return failure(error); }
 }

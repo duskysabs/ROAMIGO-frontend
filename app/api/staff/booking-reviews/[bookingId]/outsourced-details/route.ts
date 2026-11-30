@@ -10,6 +10,7 @@ export async function PUT(
   request: Request,
   { params }: { params: Promise<{ bookingId: string }> },
 ) {
+  if (request.headers.get("origin") !== new URL(request.url).origin) return NextResponse.json({ message: "The request origin is not allowed." }, { status: 403 });
   const { bookingId } = await params;
 
   if (!isBookingReviewId(bookingId)) {

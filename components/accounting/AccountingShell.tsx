@@ -30,7 +30,7 @@ export default function AccountingShell({ user, children }: { user: SessionUser;
     </aside>
     {open ? <button className="staff-backdrop" aria-label="Close navigation" onClick={() => setOpen(false)} /> : null}
     <div ref={mainRef} className="staff-main"><header className="staff-topbar"><button ref={toggleRef} className="staff-menu-toggle" aria-label="Toggle accounting navigation" aria-expanded={open} aria-controls="accounting-nav" onClick={() => setOpen(!open)}>☰</button><span>ROAMIGO / <strong>{title}</strong></span><div className="staff-topbar-actions"><Link href="/accounting/notifications" aria-label="View accounting notifications"><AccountingIcon index={5} size={18} /></Link><div className="staff-user"><span className="staff-avatar">{name.slice(0, 2).toUpperCase()}</span><span><strong>{name}</strong><small>Staff · Accounting</small></span></div></div></header>
-      <main id="staff-content" className="staff-content">{!["/accounting/payments", "/accounting/assignments", "/accounting/deadlines"].includes(pathname) && <div className="mb-6"><Alert title="Preview data">This section uses sample records. Use Payments, Assignments and Payment Deadlines for live operations.</Alert></div>}{children}</main>
+      <main id="staff-content" className="staff-content">{!["/accounting", "/accounting/payments", "/accounting/assignments", "/accounting/deadlines"].includes(pathname) && <div className="mb-6"><Alert title="Preview data">This section uses sample records. Use Payments, Assignments and Payment Deadlines for live operations.</Alert></div>}{children}</main>
     </div>
   </div></AccountingProvider>;
 }

@@ -1,6 +1,7 @@
-import { requireStaff } from "@/lib/auth/require-staff";
-import { AccountingDashboard } from "@/components/accounting/AccountingViews";
-export default async function Page() {
-  await requireStaff("accounting");
-  return <AccountingDashboard />;
+import { requireStaff } from '@/lib/auth/require-staff';
+import { getDashboard } from '@/lib/dashboards/server';
+import LiveDashboard from '@/components/dashboards/LiveDashboard';
+export default async function AccountingDashboard() {
+  await requireStaff('accounting');
+  return <LiveDashboard section='accounting' snapshot={await getDashboard('accounting')} />;
 }

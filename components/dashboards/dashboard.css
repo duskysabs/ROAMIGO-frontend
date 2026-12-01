@@ -1,0 +1,8 @@
+.live-dashboard { min-width: 0; max-width: 100%; }
+.live-dashboard .staff-stats { margin-bottom: 20px; }
+.live-dashboard .staff-columns > *, .live-dashboard .accounting-columns > *, .live-dashboard .staff-panel { min-width: 0; }
+.live-dashboard .accounting-columns { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.live-dashboard .staff-table-wrap { max-width: 100%; }
+.live-dashboard .staff-table td, .live-dashboard .accounting-receivable { overflow-wrap: anywhere; }
+.live-dashboard .accounting-receivable > * { min-width: 0; }
+@media (max-width: 1100px) { .live-dashboard .accounting-columns { grid-template-columns: minmax(0, 1fr); } }

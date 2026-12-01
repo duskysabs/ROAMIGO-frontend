@@ -4,7 +4,7 @@ import { Children, cloneElement, isValidElement, useState, type ReactElement, ty
 import Button from "@/components/ui/button";
 import { Badge, Empty, Modal, PageHeading, Panel } from "@/components/staff/StaffUI";
 import { csvCell, money } from "@/lib/staff/data";
-import { accounts, receivables, receivablesReference, receivablesSummary, type Payment, type Refund } from "@/lib/accounting/data";
+import { accounts, receivables, receivablesReference, receivablesSummary, type Refund } from "@/lib/accounting/data";
 import { useAccounting } from "./AccountingProvider";
 import { AccountingIcon } from "./AccountingShell";
 
@@ -26,22 +26,6 @@ function Search({ value, onChange, children }: { value: string; onChange: (value
 function Details({ title, record, onClose, children }: { title: string; record: Record<string, string | number>; onClose: () => void; children?: ReactNode }) {
   return <Modal title={title} onClose={onClose}><div className="staff-form-pad"><dl className="staff-fields">{Object.entries(record).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value || "—"}</dd></div>)}</dl>{children}</div></Modal>;
 }
-function PaymentRows({ payments, onView }: { payments: Payment[]; onView?: (payment: Payment) => void }) {
-  return <Table headings={onView ? ["Payment ID", "Booking", "Customer", "Channel", "Amount", "Received", "Status", "Action"] : ["Payment", "Customer", "Amount", "Status"]}>{payments.map(p => <tr key={p.id}><td>{p.id}</td>{onView ? <td>{p.booking}</td> : null}<td>{p.customer}</td>{onView ? <td>{p.channel}</td> : null}<td><strong>{money(p.amount)}</strong></td>{onView ? <td>{p.received}</td> : null}<td><Badge status={p.status} /></td>{onView ? <td><Button className="staff-button" size="sm" variant="outline" onClick={() => onView(p)}>{p.status === "Needs Review" ? "Review" : "View"}</Button></td> : null}</tr>)}</Table>;
-}
-
-export function AccountingDashboard() {
-  const { payments, refunds } = useAccounting();
-  const collected = payments.filter(p => p.status === "Paid").reduce((sum, p) => sum + p.amount, 0);
-  return <><PageHeading title="Accounting Dashboard" description="Track collections, verification queues, receivables, and refund processing." /><div className="accounting-metrics">
-    <Metric label="Verified collections" value={money(collected)} note="Recorded transactions" icon={0} />
-    <Metric label="Outstanding balance" value={money(receivables.reduce((sum, r) => sum + r.approved - r.paid, 0))} note={`Across ${receivablesSummary.count} bookings`} icon={1} />
-    <Metric label="Refund requests" value={refunds.filter(r => r.status === "Requested").length} note="Available for review" icon={2} />
-    <Metric label="Overdue accounts" value={receivablesSummary.overdueCount} note={money(receivablesSummary.overdue)} icon={3} />
-  </div><div className="accounting-columns"><Panel title="Recent payment activity" subtitle="Latest recorded transactions" action={<Link className="staff-text-link" href="/accounting/payments">Pending reviews <AccountingIcon index={4} size={14} /></Link>}><PaymentRows payments={payments.slice(0, 4)} /></Panel>
-    <Panel title="Receivables requiring follow-up" subtitle={`Aging as of ${receivablesReference.dateLabel}`} action={<Link className="staff-text-link" href="/accounting/receivables">Open ledger <AccountingIcon index={4} size={14} /></Link>}>{receivables.map(r => <Link className="accounting-receivable" href="/accounting/receivables" key={r.booking}><div><strong>{r.customer}</strong><small>{r.booking}</small></div><div><strong>{money(r.approved - r.paid)}</strong><Badge status={r.aging} /></div></Link>)}</Panel></div></>;
-}
-
 export function ReceivablesView() {
   const [query, setQuery] = useState(""); const [overdue, setOverdue] = useState(false);
   const [selected, setSelected] = useState<(typeof receivables)[number] | null>(null);

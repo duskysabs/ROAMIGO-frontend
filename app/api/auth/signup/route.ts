@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { backendRequest, BackendRequestError } from "@/lib/api/backend";
+import { signupPasswordHint, validSignupPassword } from "@/lib/auth/password";
 import { setAccessToken } from "@/lib/auth/session";
 import { isRecord, parseAuthenticationResponse } from "@/lib/auth/types";
 
@@ -37,15 +38,11 @@ export async function POST(request: Request) {
   const email = typeof body.email === "string" ? body.email.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
 
-  if (
-    !EMAIL_PATTERN.test(email) ||
-    password.length < 8 ||
-    password.length > 128
-  ) {
-    return errorResponse(
-      "Use a valid email address and a password between 8 and 128 characters.",
-      400,
-    );
+  if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
+    return errorResponse("Enter a valid email address.", 400);
+  }
+  if (!validSignupPassword(password)) {
+    return errorResponse(signupPasswordHint, 400);
   }
 
   try {

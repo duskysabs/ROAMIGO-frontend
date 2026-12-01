@@ -117,9 +117,8 @@ export default function CompleteProfileForm({
       )) as ProfileResponse | null;
 
       if (response.status === 401) {
-        const resumePath = `/auth/complete-profile?next=${encodeURIComponent(redirectTo)}`;
         router.replace(
-          `/auth/login?next=${encodeURIComponent(resumePath)}`,
+          `/auth/login?next=${encodeURIComponent(redirectTo)}`,
         );
         router.refresh();
         return;

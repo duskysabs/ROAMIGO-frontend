@@ -13,7 +13,7 @@ export function parseApplicationRole(value: unknown): ApplicationRole | null {
   return null;
 }
 
-function safeInternalPathname(value?: string): string | null {
+export function safeInternalPathname(value?: string): string | null {
   if (
     !value ||
     !value.startsWith("/") ||
@@ -23,7 +23,8 @@ function safeInternalPathname(value?: string): string | null {
     return null;
   }
 
-  return new URL(value, "https://roamigo.local").pathname;
+  const path = new URL(value, "https://roamigo.local").pathname;
+  return path.startsWith("//") ? null : path;
 }
 
 export function isStaffRole(role: ApplicationRole | null): boolean {

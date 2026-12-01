@@ -5,6 +5,9 @@ import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, FormField, Input } from "@/components/ui";
 
+import { signupPasswordHint, validSignupPassword } from "@/lib/auth/password";
+import PasswordInput from "./PasswordInput";
+
 type SignupResult = {
   message?: string;
   nextStep?: "APPLICATION" | "COMPLETE_PROFILE" | "CONFIRM_EMAIL";
@@ -18,9 +21,6 @@ export default function SignupForm({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showPasswordConfirmation, setShowPasswordConfirmation] =
-    useState(false);
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(
     null,
   );
@@ -36,13 +36,14 @@ export default function SignupForm({
       formData.get("passwordConfirmation") ?? "",
     );
 
-    if (password !== passwordConfirmation) {
-      setError("The passwords do not match.");
+    if (!validSignupPassword(password)) {
+      setError(signupPasswordHint);
+      event.currentTarget.querySelector<HTMLInputElement>("#signup-password")?.focus();
       return;
     }
-
-    if (password.length < 8 || password.length > 128) {
-      setError("Use a password between 8 and 128 characters.");
+    if (password !== passwordConfirmation) {
+      setError("The passwords do not match.");
+      event.currentTarget.querySelector<HTMLInputElement>("#signup-password-confirmation")?.focus();
       return;
     }
 
@@ -111,7 +112,7 @@ export default function SignupForm({
   }
 
   return (
-    <form className="mt-6 space-y-4 sm:space-y-5" onSubmit={handleSubmit} noValidate>
+    <form className="mt-6 space-y-4 sm:space-y-5" onSubmit={handleSubmit} onChange={() => setError(null)}>
       <FormField htmlFor="signup-email" label="Email address">
         <Input
           id="signup-email"
@@ -126,78 +127,15 @@ export default function SignupForm({
         />
       </FormField>
 
-      <div>
-        <label
-          htmlFor="signup-password"
-          className="text-sm font-semibold text-foreground"
-        >
-          Password
-        </label>
-        <div className="relative mt-2">
-          <Input
-            id="signup-password"
-            name="password"
-            type={showPassword ? "text" : "password"}
-            autoComplete="new-password"
-            required
-            minLength={8}
-            maxLength={128}
-            disabled={isSubmitting}
-            aria-describedby="password-requirements"
-            className="pr-20"
-          />
-          <button
-            type="button"
-            aria-controls="signup-password"
-            aria-pressed={showPassword}
-            disabled={isSubmitting}
-            onClick={() => setShowPassword((visible) => !visible)}
-            className="absolute inset-y-0 right-0 flex min-w-16 items-center justify-center rounded-r-xl px-3 text-sm font-semibold text-primary hover:bg-surface-warm focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary disabled:opacity-60"
-          >
-            {showPassword ? "Hide" : "Show"}
-          </button>
-        </div>
-        <p
-          id="password-requirements"
-          className="mt-2 text-xs text-muted-foreground"
-        >
-          Use at least 8 characters.
-        </p>
-      </div>
+      <FormField htmlFor="signup-password" label="Password" hint="Use at least 8 characters.">
+        <PasswordInput id="signup-password" name="password" autoComplete="new-password"
+          placeholder="Create a password" required disabled={isSubmitting} />
+      </FormField>
 
-      <div>
-        <label
-          htmlFor="signup-password-confirmation"
-          className="text-sm font-semibold text-foreground"
-        >
-          Confirm password
-        </label>
-        <div className="relative mt-2">
-          <Input
-            id="signup-password-confirmation"
-            name="passwordConfirmation"
-            type={showPasswordConfirmation ? "text" : "password"}
-            autoComplete="new-password"
-            required
-            minLength={8}
-            maxLength={128}
-            disabled={isSubmitting}
-            className="pr-20"
-          />
-          <button
-            type="button"
-            aria-controls="signup-password-confirmation"
-            aria-pressed={showPasswordConfirmation}
-            disabled={isSubmitting}
-            onClick={() =>
-              setShowPasswordConfirmation((visible) => !visible)
-            }
-            className="absolute inset-y-0 right-0 flex min-w-16 items-center justify-center rounded-r-xl px-3 text-sm font-semibold text-primary hover:bg-surface-warm focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary disabled:opacity-60"
-          >
-            {showPasswordConfirmation ? "Hide" : "Show"}
-          </button>
-        </div>
-      </div>
+      <FormField htmlFor="signup-password-confirmation" label="Confirm password">
+        <PasswordInput id="signup-password-confirmation" name="passwordConfirmation" autoComplete="new-password"
+          placeholder="Re-enter your password" required disabled={isSubmitting} />
+      </FormField>
 
       {error && <Alert variant="danger">{error}</Alert>}
 

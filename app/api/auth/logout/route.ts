@@ -4,7 +4,7 @@ import { clearAccessToken } from "@/lib/auth/session";
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
 
-  if (origin && origin !== new URL(request.url).origin) {
+  if (origin && origin !== new URL(process.env.APP_ORIGIN || request.url).origin) {
     return NextResponse.json(
       { message: "The request origin is not allowed." },
       { status: 403, headers: { "Cache-Control": "no-store" } },

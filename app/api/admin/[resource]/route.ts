@@ -38,7 +38,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ reso
 export async function POST(request: Request, { params }: { params: Promise<{ resource: string }> }) {
   try {
     const origin = request.headers.get("origin");
-    if (!origin || origin !== new URL(request.url).origin) return json({ message: "The request origin is not allowed." }, 403);
+    if (!origin || origin !== new URL(process.env.APP_ORIGIN || request.url).origin) return json({ message: "The request origin is not allowed." }, 403);
     const headers = await credentials();
     const { resource } = await params;
     if (!isAdminResource(resource)) return json({ message: "Unknown administration section." }, 404);

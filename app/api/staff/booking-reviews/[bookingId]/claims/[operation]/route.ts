@@ -4,7 +4,7 @@ import { getAccessToken, getSessionState } from '@/lib/auth/session';
 import { parseClaimCommand } from '@/lib/staff/review-claims';
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 export async function POST(request: Request, { params }: { params: Promise<{ bookingId: string; operation: string }> }) {
-  if (request.headers.get('origin') !== new URL(request.url).origin) return json({ message: 'The request origin is not allowed.' }, 403);
+  if (request.headers.get('origin') !== new URL(process.env.APP_ORIGIN || request.url).origin) return json({ message: 'The request origin is not allowed.' }, 403);
   const { bookingId, operation } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(bookingId) || !['claim', 'release', 'takeover'].includes(operation)) return json({ message: 'Review action not found.' }, 404);
   try {

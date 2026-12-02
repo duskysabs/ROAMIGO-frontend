@@ -11,7 +11,7 @@ async function source(path, imports = {}) {
 const commands = await source('../lib/staff/turnaround.ts');
 const id = '00000000-0000-4000-8000-000000000001';
 let instance = 0;
-async function harness(role, action = 'release', body = {reason: 'Synthetic review', confirmed: true}, origin = 'https://staff.example') {
+async function harness(role, action = 'release', body = {reason: 'Synthetic review', confirmed: true}, origin = 'https://staff.example', requestOrigin = 'https://staff.example') {
   const mocks = url([
     'export const state={calls:[]};',
     'export const NextResponse={json:(...args)=>Response.json(...args)};',
@@ -22,7 +22,7 @@ async function harness(role, action = 'release', body = {reason: 'Synthetic revi
     'export const instance=' + (++instance) + ';',
   ].join('\n'));
   const route = await import(await source('../app/api/staff/turnarounds/[id]/[action]/route.ts', {'next/server': mocks, '@/lib/auth/session': mocks, '@/lib/api/backend': mocks, '@/lib/staff/turnaround': commands}));
-  const response = await route.POST(new Request('https://staff.example/api/staff/turnarounds/' + id + '/' + action, {method: 'POST', headers: {Origin: origin, 'Content-Type': 'application/json'}, body: JSON.stringify(body)}), {params: Promise.resolve({id, action})});
+  const response = await route.POST(new Request(requestOrigin + '/api/staff/turnarounds/' + id + '/' + action, {method: 'POST', headers: {Origin: origin, 'Content-Type': 'application/json'}, body: JSON.stringify(body)}), {params: Promise.resolve({id, action})});
   return {response, calls: (await import(mocks)).state.calls};
 }
 test('anonymous, Customer and Driver sessions never forward Staff commands', async () => {
@@ -51,3 +51,14 @@ test('verified Staff commands forward only the known endpoint and server token',
   assert.equal(result.calls[0][1].headers.Authorization, 'Bearer server-only-test-token');
   assert.equal((await result.response.text()).includes('server-only-test-token'), false);
 });
+
+ test('configured public HTTPS origin works behind an internal proxy and rejects forged origins', async () => {
+ const previous = process.env.APP_ORIGIN; process.env.APP_ORIGIN = 'https://staff.example';
+ try {
+ const body = {reason:'Synthetic review',confirmed:true};
+ const allowed = await harness('STAFF', 'release', body, 'https://staff.example', 'http://localhost:10000');
+ assert.equal(allowed.response.status, 200); assert.equal(allowed.calls.length, 1);
+ const denied = await harness('STAFF', 'release', body, 'https://foreign.example', 'http://localhost:10000');
+ assert.equal(denied.response.status, 403); assert.equal(denied.calls.length, 0);
+ } finally { if(previous===undefined)delete process.env.APP_ORIGIN;else process.env.APP_ORIGIN=previous; }
+ });

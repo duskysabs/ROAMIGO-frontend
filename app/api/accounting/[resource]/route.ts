@@ -38,7 +38,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ reso
 }
 export async function POST(request: Request, { params }: { params: Promise<{ resource: string }> }) {
   try {
-    if (request.headers.get("origin") !== new URL(request.url).origin) return json({ message: "The request origin is not allowed." }, 403);
+    if (request.headers.get("origin") !== new URL(process.env.APP_ORIGIN || request.url).origin) return json({ message: "The request origin is not allowed." }, 403);
     const headers = await credentials();
     const { resource } = await params;
     let body: unknown;

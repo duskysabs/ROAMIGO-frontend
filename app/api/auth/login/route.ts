@@ -24,7 +24,7 @@ function errorResponse(message: string, status: number) {
 
 function isCrossOriginRequest(request: Request): boolean {
   const origin = request.headers.get("origin");
-  return Boolean(origin && origin !== new URL(request.url).origin);
+  return Boolean(origin && origin !== new URL(process.env.APP_ORIGIN || request.url).origin);
 }
 
 export async function POST(request: Request) {

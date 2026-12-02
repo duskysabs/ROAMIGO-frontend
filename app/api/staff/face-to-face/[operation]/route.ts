@@ -30,7 +30,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ oper
 }
 export async function POST(request: Request, { params }: { params: Promise<{ operation: string }> }) {
   try {
-    if (request.headers.get("origin") !== new URL(request.url).origin) return json({ message: "The request origin is not allowed." },403);
+    if (request.headers.get("origin") !== new URL(process.env.APP_ORIGIN || request.url).origin) return json({ message: "The request origin is not allowed." },403);
     const credentials = await headers(); const operation = (await params).operation;
     if (operation !== "quote" && operation !== "submit") return json({ message: "Unknown operation." },404);
     let body: unknown; try { body = await request.json(); } catch { return json({ message: "Invalid request body." },400); }

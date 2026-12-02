@@ -5,7 +5,7 @@ import { parseReviewDecision } from '@/lib/bookings/review-consent';
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 export async function POST(request: Request, { params }: { params: Promise<{ bookingId: string }> }) {
-  if (request.headers.get('origin') !== new URL(request.url).origin) return json({ message: 'The request origin is not allowed.' }, 403);
+  if (request.headers.get('origin') !== new URL(process.env.APP_ORIGIN || request.url).origin) return json({ message: 'The request origin is not allowed.' }, 403);
   const { bookingId } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bookingId)) return json({ message: 'Booking not found.' }, 404);
   try {

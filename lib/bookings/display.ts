@@ -18,12 +18,14 @@ export function humanizeBookingValue(value: string): string {
 export function formatBookingDate(value: string): string {
   return new Intl.DateTimeFormat("en-PH", {
     dateStyle: "medium",
+    timeZone: "Asia/Manila",
   }).format(new Date(value));
 }
 
 export function formatBookingDateTime(value: string): string {
   return new Intl.DateTimeFormat("en-PH", {
     dateStyle: "medium",
+    timeZone: "Asia/Manila",
     timeStyle: "short",
   }).format(new Date(value));
 }

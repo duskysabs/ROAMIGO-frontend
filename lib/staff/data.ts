@@ -32,6 +32,7 @@ export const initialBookings: StaffBooking[] = [
   { id: "BKG-2026-0156", type: "Tour Package", route: "Cebu City Heritage Tour", date: "2026-05-27", start: "08:00", end: "17:00", passengers: 5, vehicleId: "V-04", customerId: customers[1].id, status: "For Payment", notes: "", quotation: 8650, decisionNotes: "Price approved." },
 ];
 export const staffNavigation = [
+  { href: "/staff/turnarounds", label: "Post-trip checks", icon: "fleet" },
   { href: "/staff", label: "Dashboard", icon: "▦" },
   { href: "/staff/bookings", label: "Bookings", icon: "▣" },
   { href: "/staff/calendar", label: "Calendar", icon: "▥" },

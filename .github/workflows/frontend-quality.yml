@@ -30,6 +30,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Turnaround boundary tests
+        run: node --test tests/turnaround-access.test.mjs tests/turnaround-proxy.test.mjs
+
       - name: Lint
         run: npm run lint
 

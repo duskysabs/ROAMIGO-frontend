@@ -13,7 +13,7 @@ export default function LiveDashboard({section,snapshot}:{section:'booking'|'acc
   const router=useRouter(); const [pending,startTransition]=useTransition();
   return <div className="live-dashboard" aria-busy={pending}><PageHeading title={section==='booking'?'Booking Staff Dashboard':'Accounting Dashboard'} description='Live operational totals and recent records.' action={<Button size='sm' variant='outline' disabled={pending} onClick={()=>startTransition(()=>router.refresh())}>{pending?'Refreshing…':'Refresh dashboard'}</Button>} />
     {!snapshot ? <Alert variant='danger' title='Dashboard unavailable'>We could not load current totals. Refresh to try again. No sample values are shown.</Alert> : <>
-      <p className='mb-6 text-sm text-muted-foreground'>Updated {dashboardDate(snapshot.data.asOf)} (Asia/Manila). Totals cover all recorded history unless stated otherwise.{pending?' Refreshing current data.':''}</p>
+      <div className='dashboard-update'><span>Updated {dashboardDate(snapshot.data.asOf)} (Manila)</span><span>All-time totals unless noted.{pending?' Refreshing...':''}</span></div>
       {snapshot.kind==='booking'?<Booking data={snapshot.data}/>:<Accounting data={snapshot.data}/>}</>}
   </div>;
 }
@@ -21,13 +21,13 @@ function Booking({data:d}:{data:BookingSummary}) {
   const total=d.fleet.reduce((n,r)=>n+r.total,0), operational=d.fleet.reduce((n,r)=>n+r.operational,0);
   return <><Stats items={[
     {label:'Bookings',value:d.totalBookings,note:'All booking states'},
-    {label:'Bookings Under Review',value:d.underReview,note:'Awaiting review resolution'},
-    {label:'Upcoming Confirmed Trips',value:d.upcomingTrips,note:'Confirmed or dispatched, departure not passed'},
-    {label:'Operational Vehicles',value:operational,note:'AVAILABLE status, out of '+total+' non-deleted units'},
+    {label:'Under Review',value:d.underReview,note:'Awaiting staff review'},
+    {label:'Upcoming Trips',value:d.upcomingTrips,note:'Confirmed or dispatched'},
+    {label:'Operational Vehicles',value:operational,note:operational+' of '+total+' recorded vehicles'},
   ]}/><div className='staff-columns staff-dashboard-columns'><div className='staff-stack'>
-    <Panel title='Recent bookings' subtitle='Latest 6 submissions, all states and sales channels' action={<Link className='staff-text-link' href='/staff/bookings'>Open review queue →</Link>}>
+    <Panel title='Recent Bookings' subtitle='Latest 6 booking requests' action={<Link className='staff-text-link' href='/staff/bookings'>Review queue →</Link>}>
       <div className='staff-table-wrap staff-responsive-table'><table className='staff-table booking-table'><thead><tr>{['Booking ID','Booking Type','Route/Package Name','Schedule','Passengers','Requested Vehicle','Booking Status'].map(h=><th scope='col' key={h}>{h}</th>)}</tr></thead><tbody>{d.recentBookings.map(r=><tr key={r.id}>
-        <td data-label='Booking ID'><strong>{r.id}</strong><small>{humanize(r.salesChannel)}</small></td><td data-label='Booking Type'>{humanize(r.bookingType)}</td><td data-label='Route / package'>{r.route||'Route not recorded'}</td><td data-label='Schedule'>{dashboardDate(r.startDatetime)}<small>Until {dashboardDate(r.endDatetime)}</small></td><td data-label='Passengers'>{r.passengerCount}</td><td data-label='Requested Vehicle'>{humanize(r.vehicleType)}</td><td data-label='Booking Status'><Badge status={humanize(r.bookingStatus)}/>{r.bookingStatus==='BOOKING_REVIEW'?<Link className='staff-text-link' href={'/staff/bookings/'+r.id}>Review request</Link>:null}</td>
+        <td data-label='Booking ID'><strong className='dashboard-booking-reference' title={r.id} aria-label={r.id}>{r.id.slice(0, 8).toUpperCase()}</strong><small>{humanize(r.salesChannel)}</small></td><td data-label='Booking Type'>{humanize(r.bookingType)}</td><td data-label='Route / package'>{r.route||'Route not recorded'}</td><td data-label='Schedule'>{dashboardDate(r.startDatetime)}<small>Until {dashboardDate(r.endDatetime)}</small></td><td data-label='Passengers'>{r.passengerCount}</td><td data-label='Requested Vehicle'>{humanize(r.vehicleType)}</td><td data-label='Booking Status'><Badge status={humanize(r.bookingStatus)}/>{r.bookingStatus==='BOOKING_REVIEW'?<Link className='staff-text-link' href={'/staff/bookings/'+r.id}>Review request</Link>:null}</td>
       </tr>)}</tbody></table>{!d.recentBookings.length?<Empty text='No bookings have been recorded yet.'/>:null}</div>
     </Panel></div><div className='staff-stack'>
     <Panel title='To Do' subtitle='Current queues and unpaid requests'>

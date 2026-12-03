@@ -104,6 +104,15 @@ test('payment policy activation validates settings, reviewed version and confirm
     const denied = await harness(session, { operation: 'activate', values: change, confirmed: true }, undefined, 'payment-policy');
     assert.equal(denied.response.status, 400); assert.equal(denied.calls.length, 0);
   }
+  const relative = await harness(session, { operation: 'activate', values: { ...values, cutoffMinute: null, lateBookingMode: 'REVIEW' }, confirmed: true }, undefined, 'payment-policy');
+  assert.equal(relative.response.status, 201);
+  assert.equal(JSON.parse(relative.calls[0][1].body).cutoffMinute, null);
+  assert.equal(JSON.parse(relative.calls[0][1].body).lateBookingMode, 'REVIEW');
+  for (const invalid of [{ ...values, cutoffMinute: null, daysBefore: 0 }, { ...values, cutoffMinute: null, lateBookingMode: 'REVIEW', graceMinutes: 1 }]) {
+    const denied = await harness(session, { operation: 'activate', values: invalid, confirmed: true }, undefined, 'payment-policy');
+    assert.equal(denied.response.status, 400);
+    assert.equal(denied.calls.length, 0);
+  }
   const unconfirmed = await harness(session, { operation: 'activate', values }, undefined, 'payment-policy');
   assert.equal(unconfirmed.response.status, 400);
   const valid = await harness(session, { operation: 'activate', values, confirmed: true }, undefined, 'payment-policy');

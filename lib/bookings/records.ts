@@ -23,6 +23,7 @@ export type BookingRecord = {
   estimatedDurationMinutes: number;
   finalQuotedPrice: number;
   paymentDueAt?: string | null;
+  requiresPaymentReview?: boolean;
   createdAt: string;
   vehicleType: { id: string; name: string };
   tourPackage: { id: string; name: string } | null;
@@ -124,6 +125,7 @@ export function parseBookingRecord(value: unknown): BookingRecord | null {
       ),
       finalQuotedPrice: numberValue(value.finalQuotedPrice),
       paymentDueAt: typeof value.paymentDueAt === 'string' && Number.isFinite(Date.parse(value.paymentDueAt)) ? value.paymentDueAt : null,
+      requiresPaymentReview: value.requiresPaymentReview === true,
       createdAt: requiredDateString(value.createdAt),
       vehicleType: {
         id: requiredString(value.vehicleType.id),

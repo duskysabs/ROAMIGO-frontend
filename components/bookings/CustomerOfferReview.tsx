@@ -6,7 +6,7 @@ import { Alert, Button, Card } from '@/components/ui';
 import { formatCurrency } from '@/lib/bookings/display';
 import type { ReviewDecision, ReviewOffer } from '@/lib/bookings/review-consent';
 
-export default function CustomerOfferReview({ bookingId, offer, amount, status }: { bookingId: string; offer: ReviewOffer | null; amount: number; status: string }) {
+export default function CustomerOfferReview({ bookingId, offer, amount, status, paymentReview = false }: { bookingId: string; offer: ReviewOffer | null; amount: number; status: string; paymentReview?: boolean }) {
   const router = useRouter();
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -40,7 +40,7 @@ export default function CustomerOfferReview({ bookingId, offer, amount, status }
   }
 
   return <Card className='mt-6 space-y-5' aria-labelledby='offer-review-heading'>
-    <div><h2 id='offer-review-heading' className='text-xl font-bold'>Review transport option</h2><p className='mt-2 text-sm text-muted-foreground'>Payment and final booking confirmation are handled separately.</p></div>
+    <div><h2 id='offer-review-heading' className='text-xl font-bold'>{paymentReview ? 'Payment deadline review' : 'Review transport option'}</h2><p className='mt-2 text-sm text-muted-foreground'>Payment and final booking confirmation are handled separately.</p></div>
     {offer ? <>
       <dl className='grid gap-4 text-sm sm:grid-cols-2'>
         <div><dt className='text-muted-foreground'>Provider</dt><dd className='font-semibold'>{offer.vehicleProvider}</dd></div>
@@ -50,7 +50,7 @@ export default function CustomerOfferReview({ bookingId, offer, amount, status }
         <div><dt className='text-muted-foreground'>Quoted trip price</dt><dd className='font-semibold'>{formatCurrency(amount)}</dd></div>
       </dl>
       <div><h3 className='font-semibold'>Customer terms</h3><p className='mt-2 whitespace-pre-wrap text-sm text-muted-foreground'>{offer.customerTerms || 'No additional terms were recorded for this existing offer.'}</p></div>
-    </> : <p className='text-sm text-muted-foreground'>Staff have not recorded a transport option yet. You can withdraw this review request.</p>}
+    </> : <p className='text-sm text-muted-foreground'>{paymentReview ? 'Your payment cutoff has passed. Contact Staff about an eligible schedule or withdraw this request. No payment extension has been approved.' : 'Staff have not recorded a transport option yet. You can withdraw this review request.'}</p>}
     {done ? <Alert variant='success'>Your decision was recorded. Check the updated booking status.</Alert> : <>
       <label className='flex items-start gap-3 text-sm'><input type='checkbox' className='mt-1 h-4 w-4 shrink-0 accent-primary' disabled={busy || uncertain || stale} checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /><span>{offer ? 'I have reviewed this transport option, quoted price and terms. Declining will cancel this review request.' : 'I understand that withdrawing will cancel this review request.'}</span></label>
       {error && <Alert variant='warning'>{error}</Alert>}

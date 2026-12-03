@@ -28,6 +28,7 @@ export type OutsourcedDetails = {
 };
 
 export type StaffBookingReviewSummary = {
+  requiresPaymentReview?: boolean;
   reviewClaim: ReviewClaim;
   id: string;
   bookingType: string;
@@ -182,6 +183,7 @@ function parseSummary(value: unknown): StaffBookingReviewSummary | null {
     reviewClaim,
     vehicleType,
     outsourcedDetails,
+    requiresPaymentReview: value.requiresPaymentReview === true || (isRecord(value.paymentPolicySnapshot) && value.paymentPolicySnapshot.requiresPaymentReview === true),
   };
 }
 

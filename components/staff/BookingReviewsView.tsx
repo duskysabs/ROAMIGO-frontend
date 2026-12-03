@@ -142,7 +142,7 @@ export default function BookingReviewsView() {
               <td data-label="Requested Vehicle">{formatVehicleType(review.vehicleType.vehicleType)}</td>
               <td data-label="Fulfillment"><Badge status={review.outsourcedDetails ? "Details recorded" : "Resources needed"} /></td>
               <td data-label="Handler">{review.reviewClaim.claimedBy ? [review.reviewClaim.claimedBy.firstName, review.reviewClaim.claimedBy.lastName].join(" ") : "Unclaimed"}</td>
-                  <td data-label="Action"><Button href={`/staff/bookings/${review.id}`} size="sm" variant="outline" className="staff-button">Review</Button></td>
+                  <td data-label="Action"><Button href={`/staff/bookings/${review.id}?review=1`} size="sm" variant="outline" className="staff-button">Review</Button></td>
             </tr>)}</tbody>
           </table>
           {!filtered.length ? <Empty text="No pending booking reviews match the current filters." /> : null}

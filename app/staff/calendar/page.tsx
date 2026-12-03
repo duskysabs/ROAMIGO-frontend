@@ -1,5 +1,3 @@
-import { requireStaff } from "@/lib/auth/require-staff";
-import CalendarView from "@/components/staff/CalendarView";
-export default async function StaffCalendar() {
-  await requireStaff("booking");
- return <CalendarView />; }
+import { redirect } from 'next/navigation';
+import { requireStaff } from '@/lib/auth/require-staff';
+export default async function Page(){await requireStaff('booking');redirect('/staff/bookings?view=calendar');}

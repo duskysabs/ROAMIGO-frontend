@@ -4,11 +4,11 @@ Booking and Accounting share `components/operations/OperationsShell.tsx`, includ
 
 - Verified STAFF and ADMIN accounts can use both groups. Only ADMIN sees the Administration link.
 - Existing `/staff` and `/accounting` URLs, bookmarks, login destinations and server checks remain valid.
-- Booking and Accounting retain their own overview pages and feature providers. Preview notices still identify sections without live integrations.
+- Booking and Accounting retain their own overview pages. Live record views and consolidation are documented in OPERATIONS_RECORDS.md.
 - Customer and Driver accounts remain outside these workspaces. Sidebar visibility does not grant access; server layouts, pages and API routes still enforce authorization.
 - The sidebar scrolls independently so all groups remain reachable on short screens. The existing mobile focus trap, Escape handling, backdrop and close controls are reused.
 
-This change does not add separate Booking Staff or Accounting Staff roles, combine dashboard metrics, or implement a payment ledger.
+Booking and Accounting are responsibilities shared by Staff and Admin, not separate backend roles. See OPERATIONS_RECORDS.md for the current payment record views and their verification status.
 
 ## Verification
 

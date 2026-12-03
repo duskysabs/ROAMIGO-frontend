@@ -8,21 +8,15 @@ const groups: OperationsGroup[] = [
   { id: "booking", label: "Booking", links: [
     { href: "/staff", label: "Overview", icon: "dashboard" },
     { href: "/staff/bookings", label: "Bookings", icon: "bookings" },
-    { href: "/staff/calendar", label: "Calendar", icon: "calendar" },
     { href: "/staff/fleet", label: "Fleet Availability", icon: "fleet" },
-    { href: "/staff/turnarounds", label: "Post-trip checks", icon: "fleet" },
     { href: "/staff/customers", label: "Customer Records", icon: "customers" },
-    { href: "/staff/reports", label: "Booking Reports", icon: "reports" },
+    { href: "/staff/reports", label: "Reports", icon: "reports" },
   ] },
   { id: "accounting", label: "Accounting", links: [
     { href: "/accounting", label: "Overview", icon: "dashboard" },
     { href: "/accounting/payments", label: "Payments", icon: "payments" },
-    { href: "/accounting/deadlines", label: "Payment Deadlines", icon: "calendar" },
-    { href: "/accounting/assignments", label: "Assignments", icon: "fleet" },
-    { href: "/accounting/receivables", label: "Accounts Receivable", icon: "payments" },
+    { href: "/accounting/assignments", label: "Allocation & recovery", icon: "fleet" },
     { href: "/accounting/refunds", label: "Refunds", icon: "payments" },
-    { href: "/accounting/customers", label: "Customer Accounts", icon: "customers" },
-    { href: "/accounting/reports", label: "Accounting Reports", icon: "reports" },
   ] },
 ];
 

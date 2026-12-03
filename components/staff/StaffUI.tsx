@@ -16,7 +16,7 @@ export function Badge({ status }: { status: string }) {
   const tone = ["confirmed", "dispatched", "assigned", "acknowledged", "in progress", "in trip"].includes(normalized) ? "blue"
     : ["available", "completed", "best match", "paid", "refunded", "current", "ready", "released", "active"].includes(normalized) ? "green"
     : ["cancelled", "unavailable", "rejected", "failed", "expired", "blocked"].includes(normalized) || normalized.includes("overdue") ? "red"
-    : ["pending", "for payment", "awaiting payment", "under review", "booking review", "reserved", "open", "turnaround", "processing", "needs review"].includes(normalized) ? "amber" : "neutral";
+    : ["pending", "for payment", "awaiting payment", "under review", "booking review", "reserved", "open", "turnaround", "processing", "needs review", "due within 3 days"].includes(normalized) ? "amber" : "neutral";
   return <span className={`staff-badge ${tone}`}>{status}</span>;
 }
 export function Stats({ items, loading = false, unavailable = false }: { items: { label: string; value: string | number; note: string; tone?: string }[]; loading?: boolean; unavailable?: boolean }) {

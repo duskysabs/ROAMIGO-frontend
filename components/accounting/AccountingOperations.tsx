@@ -17,12 +17,12 @@ const money = (amount: string) => new Intl.NumberFormat("en-PH", { style: "curre
 const date = (value: string) => new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 const label = (value: string) => value.replaceAll("_", " ").toLowerCase();
 
-export default function AccountingOperations({ resource }: { resource: QueueResource }) {
+export default function AccountingOperations({ resource, initialBookingId }: { resource: QueueResource; initialBookingId?: string }) {
   const [page, setPage] = useState<QueuePage>(empty);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [action, setAction] = useState<Action | null>(null);
+  const [action, setAction] = useState<Action | null>(initialBookingId ? {operation:"record",id:initialBookingId} : null);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState<AccountingCommand | null>(null);
   const [saveError, setSaveError] = useState("");
@@ -108,14 +108,14 @@ export default function AccountingOperations({ resource }: { resource: QueueReso
   const disabled = busy || uncertain !== null;
   const selected = page.payments.find(row => row.id === action?.id);
   return <div className="space-y-6">
-    <PageHeader eyebrow="Accounting" title={resource === "payments" ? "Payment review" : "Assignment queue"}
+    <PageHeader eyebrow="Accounting" title={resource === "payments" ? "Payment review" : "Allocation & recovery"}
       description={resource === "payments" ? "Record full PHP receipts and verify received funds against your payment channel records." : "Review paid bookings awaiting allocation and retry after resolving resource readiness."}
       actions={<Button variant="outline" onClick={refresh} disabled={loading || busy}>Refresh queue</Button>} />
-    <Alert>These queues use live backend data. Other Accounting sections still contain preview data.</Alert>
+    <Alert>Live records. Manual receipt entry records evidence; approval verifies received funds.</Alert>
     {notice && <Alert variant="success">{notice}</Alert>}
     {resource === "payments" && !action && <Button onClick={() => open({ operation: "record", id: "" })}>Record manual receipt</Button>}
     {action && <Card>
-      <h2 ref={heading} tabIndex={-1} className="text-xl font-bold">{action.operation === "record" ? "Record manual receipt" : action.operation === "retry" ? "Retry assignment" : action.operation === "approve" ? "Approve full payment" : "Reject receipt"}</h2>
+      <h2 ref={heading} tabIndex={-1} className="text-xl font-bold">{action.operation === "record" ? "Record manual receipt" : action.operation === "retry" ? "Retry allocation" : action.operation === "approve" ? "Approve full payment" : "Reject receipt"}</h2>
       <p className="mt-2 break-all text-sm text-muted-foreground">{selected ? "Booking: " + selected.bookingId + " | " + money(selected.amount) + " | Reference: " + selected.providerReference : action.id ? "Booking: " + action.id : "Use the booking UUID and exact full quoted amount from the booking details."}</p>
       {saveError && <div className="mt-4"><Alert variant={uncertain ? "warning" : "danger"}>{saveError}</Alert></div>}
       {uncertain && <div className="mt-4 space-y-3">
@@ -125,7 +125,7 @@ export default function AccountingOperations({ resource }: { resource: QueueReso
       <form className="mt-5 space-y-4" onSubmit={submit}>
         <fieldset disabled={disabled} className="space-y-4">
           {action.operation === "record" && <>
-            <FormField htmlFor="receipt-booking" label="Booking UUID"><Input id="receipt-booking" name="bookingId" required pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" /></FormField>
+            <FormField htmlFor="receipt-booking" label="Booking UUID"><Input id="receipt-booking" name="bookingId" defaultValue={initialBookingId} required pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" /></FormField>
             <div><label htmlFor="receipt-method" className="text-sm font-semibold">Payment method</label><select id="receipt-method" name="method" required className="mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-4 py-3 text-foreground focus-visible:outline-primary">{paymentMethods.map(method => <option key={method} value={method}>{label(method)}</option>)}</select></div>
             <FormField htmlFor="receipt-reference" label="Receipt reference" hint="3 to 100 letters, digits, periods, underscores, colons, slashes or hyphens. Cash requires a receipt number."><Input id="receipt-reference" name="reference" required minLength={3} maxLength={100} /></FormField>
             <FormField htmlFor="receipt-amount" label="Full amount (PHP)" hint="Enter the exact full quote with two decimal places, for example 1200.00."><Input id="receipt-amount" name="amount" inputMode="decimal" required pattern="(?:0|[1-9][0-9]{0,9})[.][0-9]{2}" /></FormField>
@@ -136,7 +136,7 @@ export default function AccountingOperations({ resource }: { resource: QueueReso
         </fieldset>
       </form>
     </Card>}
-    {loading ? <p role="status">Loading {resource === "payments" ? "pending receipts" : "assignment requests"}...</p> :
+    {loading ? <p role="status">Loading {resource === "payments" ? "pending receipts" : "allocation requests"}...</p> :
       loadError ? <Alert variant="danger">{loadError} <Button variant="quiet" onClick={refresh}>Try again</Button></Alert> :
       <section aria-label={resource === "payments" ? "Pending receipts" : "Pending assignments"} className="space-y-4">
         {resource === "payments" ? page.payments.length ? page.payments.map(row => <PaymentRow key={row.id} row={row} disabled={action !== null} open={open} />) :
@@ -146,8 +146,8 @@ export default function AccountingOperations({ resource }: { resource: QueueReso
             <p className="mt-2 text-sm">{date(row.booking.startDatetime)} to {date(row.booking.endDatetime)}</p>
             <p className="mt-2 text-sm capitalize">{label(row.booking.bookingStatus)} | {row.attempts} allocation attempts{row.isRecovery ? " | Recovery request" : ""}</p>
             <p className="my-3 text-sm text-muted-foreground">{assignmentMessage({ status: "PENDING", reason: row.lastFailure })}</p>
-            <Button variant="outline" disabled={action !== null} onClick={() => open({ operation: "retry", id: row.bookingId })}>Review retry</Button>
-          </Card>) : <EmptyState title="No pending assignment requests" description="Paid bookings needing allocation or recovery will appear here. This queue does not list all dispatched bookings." />}
+            <div className="mt-4 flex flex-wrap gap-3"><Button href={`/staff/bookings/${row.bookingId}`} variant="outline">Open booking</Button><Button variant="outline" disabled={action !== null} onClick={() => open({ operation: "retry", id: row.bookingId })}>Review recovery</Button></div>
+          </Card>) : <EmptyState title="No pending allocation requests" description="Paid bookings needing allocation or recovery will appear here. This queue does not list all dispatched bookings." />}
         {page.nextCursor && <div className="flex flex-wrap gap-3"><Button variant="outline" disabled={action !== null} onClick={() => setCursor(page.nextCursor)}>Next page</Button>{cursor && <Button variant="quiet" disabled={action !== null} onClick={refresh}>Back to first page</Button>}</div>}
         {!page.nextCursor && cursor && <Button variant="quiet" disabled={action !== null} onClick={refresh}>Back to first page</Button>}
       </section>}
@@ -160,6 +160,6 @@ function PaymentRow({ row, disabled, open }: { row: PendingPayment; disabled: bo
     <p className="mt-2 break-all text-sm">Receipt: {row.providerReference}</p>
     <p className="mt-1 break-all text-sm text-muted-foreground">Payment: {row.id} | Recorded {date(row.createdAt)}</p>
     {row.audits.map((audit, index) => <p key={index} className="mt-2 whitespace-pre-wrap break-words text-sm">{label(audit.action)}: {audit.reason}</p>)}
-    <div className="mt-4 flex flex-wrap gap-3"><Button disabled={disabled} onClick={() => open({ operation: "approve", id: row.id })}>Review approval</Button><Button variant="outline" disabled={disabled} onClick={() => open({ operation: "reject", id: row.id })}>Review rejection</Button></div>
+    <div className="mt-4 flex flex-wrap gap-3"><Button href={`/staff/bookings/${row.bookingId}`} variant="outline">Open booking</Button><Button disabled={disabled} onClick={() => open({ operation: "approve", id: row.id })}>Review approval</Button><Button variant="outline" disabled={disabled} onClick={() => open({ operation: "reject", id: row.id })}>Review rejection</Button></div>
   </Card>;
 }

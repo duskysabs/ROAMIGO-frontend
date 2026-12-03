@@ -25,7 +25,7 @@ export default function OperationsShell({ user, section, children, feedback, onN
   const groups = operationsNavigation(user.role);
   const currentGroup = groups.find(group => group.id === section);
   const isInbox = pathname === operationsInboxHref;
-  const title = isInbox ? "Notifications" : currentGroup?.links.find(link => isOperationsLinkActive(pathname, link.href))?.label ?? "Help & User Guide";
+  const title = pathname === "/staff/profile" ? "My profile" : isInbox ? "Notifications" : currentGroup?.links.find(link => isOperationsLinkActive(pathname, link.href))?.label ?? "Help & User Guide";
   const name = user.displayName ?? user.email ?? "Staff";
   const role = user.role === "ADMIN" ? "Admin" : "Staff";
   const base = section === "accounting" ? "/accounting" : "/staff";
@@ -64,7 +64,7 @@ export default function OperationsShell({ user, section, children, feedback, onN
           <nav aria-label="Administration navigation"><Link href="/admin" onClick={closeNavigation}><StaffIcon name="dashboard" />Administration</Link></nav>
         </section>}
       </div>
-      <div className="staff-sidebar-foot"><Link href={`${base}/help`} onClick={closeNavigation}><StaffIcon name="help" />Help & User Guide</Link>
+      <div className="staff-sidebar-foot"><Link href="/staff/profile" onClick={closeNavigation}>My profile</Link><Link href={`${base}/help`} onClick={closeNavigation}><StaffIcon name="help" />Help & User Guide</Link>
         <div className="staff-signout"><StaffIcon name="logout" /><LogoutButton /></div>
       </div>
     </aside>

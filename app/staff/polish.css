@@ -273,3 +273,38 @@
 
 .operations-portal .staff-page-heading > div:not(:first-child) > :is(a,button) { white-space: normal; text-align: center; line-height: 1.5; height: auto; }
 
+
+.operations-records { display: grid; gap: 20px; min-width: 0; }
+.operations-record-tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--background); margin-bottom: 24px; }
+.operations-record-tabs a { padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted-foreground); }
+.operations-record-tabs a[aria-current=page] { background: var(--primary); color: var(--primary-foreground); }
+.operations-record-tabs a:focus-visible,.operations-calendar-event:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.operations-record-filters label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.operations-record-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); gap: 20px; padding: 20px; }
+.operations-record-fields dt { font-size: 12px; color: var(--muted-foreground); margin-bottom: 6px; }
+.operations-record-fields dd { font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.operations-detail-body { display: grid; gap: 16px; padding: 16px; }
+.operations-detail-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.operations-detail-actions a { font-size: 13px; font-weight: 600; }
+.operations-calendar-scroll { overflow-x: auto; }
+.operations-calendar { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); min-width: 680px; }
+.operations-calendar-weekday { padding: 14px 8px; text-align: center; font-size: 12px; font-weight: 600; background: var(--muted); }
+.operations-calendar-weekday abbr { text-decoration: none; }
+.operations-calendar-day,.operations-calendar-blank { min-height: 125px; padding: 8px; border-top: 1px solid var(--border); border-right: 1px solid var(--border); }
+.operations-calendar-day h3 { font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+.operations-calendar-blank { background: var(--muted); }
+.operations-calendar-event { display: grid; text-align: left; gap: 4px; width: 100%; padding: 8px; margin-bottom: 6px; border-radius: 6px; border: 1px solid var(--border); border-left: 3px solid var(--primary); background: var(--background); cursor: pointer; overflow-wrap: anywhere; }
+.operations-calendar-event strong { font-size: 12px; }
+.operations-calendar-event span,.operations-calendar-event small { font-size: 10px; line-height: 1.5; }
+.operations-report-bars { padding: 20px; display: grid; gap: 18px; }
+.operations-report-bars > div > div { display: flex; justify-content: space-between; gap: 16px; font-size: 13px; margin-bottom: 8px; }
+.operations-report-bars progress { width: 100%; height: 10px; accent-color: var(--primary); }
+@media(max-width:760px){.operations-record-tabs a { flex: 1 1 140px; text-align: center; }.operations-record-filters label { flex: 1 1 100%; }.operations-calendar-scroll { max-width: 100%; }}
+
+.operations-records .staff-table { min-width: 840px; }
+.operations-records .staff-table td { min-width: 110px; word-break: normal; }
+.operations-records .staff-table td[data-label=Route] { min-width: 220px; max-width: 320px; }
+.operations-records .staff-table td[data-label=Details] { min-width: 145px; }
+@media(max-width:760px){.operations-records .staff-table { min-width: 0; }.operations-records .staff-table td,.operations-records .staff-table td[data-label=Route],.operations-records .staff-table td[data-label=Details] { min-width: 0; max-width: none; }}
+
+.operations-portal .staff-pagination > div { display: flex; align-items: center; gap: 10px; }

@@ -24,3 +24,9 @@ test('notifications use one shared route rather than duplicate functional-group 
   assert.equal(operationsInboxHref, '/staff/notifications');
   for (const role of ['STAFF','ADMIN']) assert.equal(operationsNavigation(role).flatMap(group => group.links).filter(link => link.href.endsWith('/notifications')).length, 0);
 });
+
+test('workspace consolidates calendar, deadlines, balances and reports without duplicate sidebar entries',()=>{
+  const links=operationsNavigation('STAFF').flatMap(group=>group.links);
+  for(const retired of ['/staff/calendar','/staff/turnarounds','/accounting/deadlines','/accounting/receivables','/accounting/customers','/accounting/reports']) assert.equal(links.some(link=>link.href===retired),false);
+  assert.equal(links.find(link=>link.href==='/accounting/assignments').label,'Allocation & recovery');
+});

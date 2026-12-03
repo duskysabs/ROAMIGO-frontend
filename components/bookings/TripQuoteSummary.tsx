@@ -42,7 +42,7 @@ export default function TripQuoteSummary({ route, quote, busy, uncertain, onQuot
       {uncertain ? <>
         <Alert variant="warning">We could not confirm the submission result. Retry to recover the same booking, before starting another request.</Alert>
         <Button type="button" disabled={busy} onClick={onSubmit}>{busy ? "Checking request..." : "Retry submission"}</Button>
-        {!operatorMode && <Button href="/my-bookings" variant="outline" className="ml-0 sm:ml-3">My Bookings</Button>}
+        {!operatorMode && <Button href="/my-bookings" target="_blank" rel="noopener noreferrer" variant="outline" className="ml-0 sm:ml-3">Check My Bookings in another tab</Button>}
       </> : !quote || expired ? (
         <Button type="button" disabled={busy} onClick={onQuote}>{busy ? "Preparing quote..." : quote ? "Refresh quote" : "Get quotation"}</Button>
       ) : (

@@ -39,6 +39,7 @@ export default function SupportForm({ kind }: { kind: SupportPageKind }) {
 
   return (
     <div className="mt-7">
+      <Alert className="mb-5">Online delivery is not available yet. You can draft and review a message below, but it will not be sent or saved when you leave this page.</Alert>
       <ol aria-label="Message progress" className="mb-7 flex items-center gap-3 border-y border-border py-4 text-sm">
         <li aria-current={!review ? "step" : undefined} className={`flex items-center gap-2 ${!review ? "font-semibold text-primary" : "text-muted-foreground"}`}><span className="flex h-6 w-6 items-center justify-center rounded-full bg-surface-warm text-xs font-bold">1</span>Your details</li>
         <li aria-hidden="true" className="h-px flex-1 bg-border" />

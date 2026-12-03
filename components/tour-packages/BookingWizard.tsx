@@ -2,7 +2,6 @@
 
 import type { OperatorBookingContext } from "@/lib/staff/face-to-face";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import PassengerCounter from "@/components/bookings/PassengerCounter";
 import TripDatePicker from "@/components/bookings/TripDatePicker";
@@ -68,10 +67,12 @@ function isBookingQuote(value: unknown): value is BookingQuote {
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
   return (
-    typeof record.quoteId === "string" &&
-    typeof record.currency === "string" &&
+    typeof record.quoteId === "string" && record.quoteId.trim() !== "" &&
+    record.currency === "PHP" &&
     typeof record.finalQuotedPrice === "string" &&
-    typeof record.expiresAt === "string"
+    record.finalQuotedPrice.trim() !== "" &&
+    Number.isFinite(Number(record.finalQuotedPrice)) && Number(record.finalQuotedPrice) >= 0 &&
+    typeof record.expiresAt === "string" && Number.isFinite(Date.parse(record.expiresAt))
   );
 }
 
@@ -90,7 +91,6 @@ export default function BookingWizard({
   vehicleTypes: VehicleType[];
   operator?: OperatorBookingContext;
 }) {
-  const router = useRouter();
   const [uncertain, setUncertain] = useState(false);
   const [confirmedQuote, setConfirmedQuote] = useState("");
   const [step, setStep] = useState<BookingWizardStep>("customize");
@@ -100,6 +100,7 @@ export default function BookingWizard({
   const [booking, setBooking] = useState<SubmittedBooking | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [needsLogin, setNeedsLogin] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const errorSummary = useRef<HTMLDivElement>(null);
   const bookingCommand = useRef<{ quoteId: string; idempotencyKey: string } | null>(null);
@@ -118,12 +119,15 @@ export default function BookingWizard({
 
   async function handleCustomizeSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (bookingRequestInFlight.current) return;
     const detailErrors = validateBookingDetails(draft, vehicleTypes);
     setErrors(detailErrors);
     setRequestError(null);
     if (Object.keys(detailErrors).length) return;
 
+    bookingRequestInFlight.current = true;
     setIsSubmitting(true);
+    setNeedsLogin(false);
     try {
       const response = await fetch(operator ? "/api/staff/face-to-face/quote" : "/api/bookings/quote", {
         method: "POST",
@@ -132,9 +136,8 @@ export default function BookingWizard({
       });
       const body = await response.json().catch(() => null);
       if (response.status === 401) {
-        router.push(
-          "/auth/login?next=" + encodeURIComponent(window.location.pathname),
-        );
+        setNeedsLogin(true);
+        setRequestError("Your session expired. Log in in another tab, then return here to request your quotation. Your preferences are kept here.");
         return;
       }
       if (!response.ok || !isBookingQuote(body)) {
@@ -149,6 +152,7 @@ export default function BookingWizard({
     } catch {
       setRequestError("Unable to reach the booking service. Please try again.");
     } finally {
+      bookingRequestInFlight.current = false;
       setIsSubmitting(false);
     }
   }
@@ -159,6 +163,7 @@ export default function BookingWizard({
     bookingRequestInFlight.current = true;
     setIsSubmitting(true);
     setRequestError(null);
+    setNeedsLogin(false);
     try {
       // Reuse the command after a lost response so retries recover the same booking.
       if (bookingCommand.current?.quoteId !== quote.quoteId) {
@@ -173,7 +178,7 @@ export default function BookingWizard({
         body: JSON.stringify(bookingCommand.current),
       });
       const body = await response.json().catch(() => null);
-      if (response.status === 401) { setUncertain(true); setRequestError("Log in in another tab, then retry this same submission here."); return; }
+      if (response.status === 401) { setNeedsLogin(true); setUncertain(true); setRequestError("Log in in another tab, then retry this same submission here."); return; }
       if (!response.ok || !isSubmittedBooking(body)) {
         if (response.status >= 500 || response.ok) setUncertain(true);
         setRequestError(
@@ -296,6 +301,7 @@ export default function BookingWizard({
             </div>
           )}
           <div className="lg:col-span-2 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+            {needsLogin && <Button href="/auth/login" target="_blank" rel="noopener noreferrer" variant="outline">Log in in another tab</Button>}
             <Button type="button" variant="outline" size="lg" disabled={isSubmitting || uncertain} onClick={() => setStep("customize")}>
               Edit Preferences
             </Button>
@@ -316,7 +322,8 @@ export default function BookingWizard({
       <BookingStepper currentIndex={1} />
       <form noValidate onSubmit={handleCustomizeSubmit} className="mt-6 grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
-          <div className="rounded-2xl border border-border bg-background p-6">
+          <fieldset disabled={isSubmitting} aria-busy={isSubmitting} className="min-w-0 rounded-2xl border border-border bg-background p-6">
+            <legend className="sr-only">Package preferences</legend>
             <h2 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none">Your Preferences</h2>
             {Object.keys(errors).length > 0 && (
               <div ref={errorSummary} tabIndex={-1} role="alert" className="mt-4 rounded-lg border border-danger-border bg-danger-surface p-4 text-sm text-danger">
@@ -338,11 +345,12 @@ export default function BookingWizard({
                 label="Preferred start time"
                 value={draft.preferredStartTime}
                 invalid={Boolean(errors.preferredStartTime)}
+                describedBy={errors.preferredStartTime ? "preferredStartTime-error" : undefined}
                 onChange={(preferredStartTime) => setDraft({ ...draft, preferredStartTime })}
               />
             </div>
             {errors.travelDate && <p id="travelDate-error" className="mt-2 text-sm text-danger">{errors.travelDate}</p>}
-            {errors.preferredStartTime && <p className="mt-2 text-sm text-danger">{errors.preferredStartTime}</p>}
+            {errors.preferredStartTime && <p id="preferredStartTime-error" className="mt-2 text-sm text-danger">{errors.preferredStartTime}</p>}
             <p className="mt-3 text-sm text-muted-foreground">Bookings can start today and remain subject to availability and confirmation.</p>
             <div className="mt-5 grid gap-5 sm:grid-cols-2">
               <PassengerCounter
@@ -402,7 +410,7 @@ export default function BookingWizard({
                 />
               </FormField>
             </div>
-          </div>
+          </fieldset>
           <div className="rounded-2xl border border-border bg-background p-6">
             <h2 className="text-lg font-bold tracking-tight">Established Package Route <span className="text-sm font-normal text-muted-foreground">(read-only)</span></h2>
             <ol className="mt-4 space-y-3">
@@ -432,7 +440,8 @@ export default function BookingWizard({
             {requestError}
           </div>
         )}
-        <div className="lg:col-span-2 flex justify-end">
+        <div className="lg:col-span-2 flex flex-wrap justify-end gap-3">
+          {needsLogin && <Button href="/auth/login" target="_blank" rel="noopener noreferrer" variant="outline">Log in in another tab</Button>}
           <Button type="submit" size="lg" disabled={isSubmitting || vehicleTypes.length === 0} className="w-full sm:w-auto">
             {isSubmitting ? "Preparing quotation..." : "Continue to Review"}
           </Button>

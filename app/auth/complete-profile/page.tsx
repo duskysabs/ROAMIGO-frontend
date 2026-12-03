@@ -12,8 +12,7 @@ export default async function CompleteProfilePage({
   const accessToken = await getAccessToken();
 
   if (!accessToken) {
-    const resumePath = `/auth/complete-profile?next=${encodeURIComponent(redirectTo)}`;
-    redirect(`/auth/login?next=${encodeURIComponent(resumePath)}`);
+    redirect(`/auth/login?next=${encodeURIComponent(redirectTo)}`);
   }
 
   return (

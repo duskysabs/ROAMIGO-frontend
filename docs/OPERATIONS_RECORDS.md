@@ -67,3 +67,10 @@ Local Chrome incognito verified live Bookings, calendar event drill-down, bookin
 Browser-discovered fixes cover crowded tables, pagination spacing, optional existing phone numbers, closed-booking payment labels and readiness confirmation wording. The Driver now reads and displays actual availability from `/driver/me`. Focused checks after these changes passed: backend 16, frontend 14, Driver 5, plus lint/build in all three repositories. The disposable PostgreSQL lifecycle suite passed 31 cases. Existing historical PayMongo records store method OTHER; no card method is inferred.
 
 After the user restarted the backend and Driver production processes, the final browser checks passed: the closed-booking settlement label and explicit Driver AVAILABLE status are visible. The initial connected release flow itself passed before those wording/display changes. No deployment or Git delivery was performed.
+
+
+## Booking workspace guidance
+
+Booking details group the existing server records into payments/refunds, dispatch/Driver reports and turnaround. Unknown activity is retained separately. A next-step panel explains the recorded booking state and links only to existing review, manual-payment or allocation workflows. Completion never implies resource release, and closure never implies a refund. Refresh clears stale actions while loading; errors provide a retry and distinguish expired sessions, denied access and missing bookings.
+
+Reuses StaffUI Panel, Modal, Empty and the existing Button, Alert and record fields. No backend contract or permissions change. Focused guidance/grouping regression cases were added. Local checks were not run by request; CI and deployed verification are required.

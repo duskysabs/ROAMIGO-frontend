@@ -7,7 +7,7 @@ import { Alert } from '@/components/ui';
 import { Badge, Empty, Modal, PageHeading, Panel, Stats } from '@/components/staff/StaffUI';
 import { csvCell } from '@/lib/staff/data';
 import { manilaMonth } from '@/lib/staff/workspace';
-import { calendarDays, parseRecords, recordsForDay, type OperationsRecord, type RecordResource, type RecordsPage } from '@/lib/operations/records';
+import { bookingActivityGroups, bookingGuidance, calendarDays, parseRecords, recordsForDay, type OperationsRecord, type RecordResource, type RecordsPage } from '@/lib/operations/records';
 
 const titles: Record<RecordResource,string> = {bookings:'Bookings',calendar:'Calendar',payments:'Payment records',balances:'Customer Balances',refunds:'Refunds',reports:'Reports','finance-reports':'Collection reports'};
 const descriptions: Record<RecordResource,string> = {
@@ -29,16 +29,21 @@ export function BookingRecord({id, onClose}: {id:string;onClose?:()=>void}) {
   useEffect(()=>{
     const controller=new AbortController();
     fetch(`/api/operations/bookings?id=${encodeURIComponent(id)}`,{cache:'no-store',signal:controller.signal})
-      .then(async response=>{if(!response.ok)throw Error(response.status===404?'Booking not found.':'Booking details could not be loaded.');return parseRecords(await response.json());})
+      .then(async response=>{if(!response.ok)throw Error(response.status===404?'Booking not found.':response.status===401?'Your session expired. Sign in again to view this booking.':response.status===403?'Operator access is required.':'Booking details could not be loaded.');return parseRecords(await response.json());})
       .then(value=>{if(!controller.signal.aborted){setData(value);setError('');}})
       .catch(failure=>{if(!controller.signal.aborted)setError(failure instanceof Error?failure.message:'Unable to load booking.');});
     return()=>controller.abort();
   },[id,revision]);
-  const body=<div className="operations-detail-body">
-    <div className="operations-detail-actions"><Button variant="outline" size="sm" onClick={()=>setRevision(value=>value+1)}>Refresh details</Button>{onClose&&<Link href={`/staff/bookings/${id}`}>Open booking page</Link>}{data?.rows[0]?.status==='AWAITING_PAYMENT'&&<Button href={`/accounting/payments?view=review&bookingId=${id}`} size="sm" variant="outline">Record manual payment</Button>}{data?.rows[0]?.status==='BOOKING_REVIEW'&&<Button href={`/staff/bookings/${id}?review=1`} size="sm">Manage outsourced review</Button>}</div>
-    {error?<Alert variant="danger">{error}</Alert>:!data?<p role="status">Loading booking details...</p>:<>
-      {data.rows.map((row,index)=><Panel key={row.id} title={index===0?'Booking summary':row.fields.Section||'Recorded activity'}><RecordFields row={row}/></Panel>)}
-      {data.rows.length===1&&<Empty text="No payment or Driver activity recorded for this booking yet."/>}
+  function refreshDetails(){setData(null);setError('');setRevision(value=>value+1);}
+  const summary=data?.rows[0],guidance=summary?bookingGuidance(summary):null;
+  const groups=bookingActivityGroups(data?.rows.slice(1)||[]);
+  const body=<div className="operations-detail-body" aria-busy={!data&&!error}>
+    <div className="operations-detail-actions"><Button variant="outline" size="sm" disabled={!data&&!error} onClick={refreshDetails}>Refresh details</Button>{onClose&&<Link href={`/staff/bookings/${id}`}>Open booking page</Link>}</div>
+    {error?<Alert variant="danger"><p>{error}</p><Button variant="outline" size="sm" onClick={refreshDetails}>Retry booking details</Button></Alert>:!data?<p role="status">Loading booking details...</p>:!summary?<Empty text="No booking details returned. Refresh to retry."/>:<>
+      {guidance&&<Panel title={guidance.title} subtitle="Next step"><div className="staff-form-pad"><p>{guidance.description}</p>{guidance.action&&<div className="operations-detail-actions"><Button href={guidance.action.href} size="sm">{guidance.action.label}</Button></div>}</div></Panel>}
+      <Panel title="Booking summary"><RecordFields row={summary}/></Panel>
+      <nav className="operations-record-tabs" aria-label="Booking activity sections">{groups.map((group,index)=><a key={group.title} href={`#booking-${id}-activity-${index}`}>{group.title} ({group.rows.length})</a>)}</nav>
+      {groups.map((group,index)=><section key={group.title} id={`booking-${id}-activity-${index}`} aria-label={group.title} className="operations-booking-activity"><Panel title={group.title} subtitle={`${group.rows.length} recorded entries`}>{group.rows.length?group.rows.map(row=><div key={row.id} className="operations-booking-entry"><h3>{row.fields.Section||'Recorded activity'}</h3><RecordFields row={row}/></div>):<Empty text={group.empty}/>}</Panel></section>)}
     </>}
   </div>;
   return onClose?<Modal title="Booking details" onClose={onClose} wide>{body}</Modal>:<><PageHeading title="Booking details" description="Booking, financial evidence and Driver activity in one record." action={<Button href="/staff/bookings" variant="outline">Back to bookings</Button>}/>{body}</>;
@@ -109,6 +114,6 @@ export default function RecordsWorkspace({resource, initialView='all', initialSe
       </Panel>
     </>}
     {selected&&<Modal title="Record details" onClose={()=>setSelected(null)}><RecordFields row={selected}/>{selected.bookingId&&<div className="staff-form-pad"><Button onClick={()=>{setBooking(selected.bookingId!);setSelected(null);}}>Open booking & activity</Button></div>}</Modal>}
-    {booking&&<BookingRecord id={booking} onClose={()=>setBooking(null)}/>}
+    {booking&&<BookingRecord key={booking} id={booking} onClose={()=>setBooking(null)}/>}
   </div>;
 }

@@ -26,3 +26,35 @@ export function recordsForDay(rows: OperationsRecord[], day: string) {
   const start=Date.parse(day+'T00:00:00+08:00'),end=start+86400000;
   return rows.filter(row=>row.startsAt && row.endsAt && Date.parse(row.startsAt)<end && Date.parse(row.endsAt)>start);
 }
+
+
+export type BookingGuidance = { title: string; description: string; action?: { label: string; href: string } };
+export function bookingGuidance(row: OperationsRecord): BookingGuidance {
+  const id = row.bookingId || row.id;
+  if (!recordId(id)) return { title: 'Booking reference unavailable', description: 'Refresh this record before opening a related workflow.' };
+  switch (row.status) {
+    case 'AWAITING_PAYMENT': return { title: 'Awaiting verified payment', description: 'Check the stored deadline and payment evidence below. A pending receipt or checkout is not proof of payment.', action: { label: 'Review or record manual payment', href: `/accounting/payments?view=review&bookingId=${id}` } };
+    case 'BOOKING_REVIEW': return { title: 'Staff review required', description: 'Open the review to see whether this request needs resources or payment deadline review. Review does not authorize payment or allocation.', action: { label: 'Manage booking review', href: `/staff/bookings/${id}?review=1` } };
+    case 'PAID_AWAITING_ASSIGNMENT': return { title: 'Allocation pending', description: 'Payment is recorded, but resources have not been allocated. Check the allocation queue before arranging the trip.', action: { label: 'Open allocation & recovery', href: '/accounting/assignments' } };
+    case 'RECOVERY_REQUIRED': return { title: 'Resource recovery required', description: 'The booking needs operator attention before the trip can proceed. Review allocation and Driver reports.', action: { label: 'Open allocation & recovery', href: '/accounting/assignments' } };
+    case 'CONFIRMED': return { title: 'Check dispatch readiness', description: 'Review the assigned resources and recorded Driver activity below. Confirmation alone does not prove Driver acceptance.' };
+    case 'DISPATCHED': return { title: 'Monitor Driver response and trip progress', description: 'Check Driver dispatch and reports below for acknowledgement, decline or trip-stage updates. Refresh to retrieve the latest record.' };
+    case 'IN_PROGRESS': return { title: 'Trip in progress', description: 'Follow the recorded Driver reports below. Completion and turnaround are separate recorded steps.' };
+    case 'COMPLETED': return { title: 'Review completion and turnaround evidence', description: 'Trip completion does not by itself prove that resources are available again. Check the Driver turnaround record for checklist and release evidence.' };
+    case 'CANCELLED': case 'REJECTED': case 'EXPIRED': return { title: 'Booking closed', description: 'Review any recorded payments and refunds below. Closure does not by itself prove a refund or a zero settlement balance.' };
+    default: return { title: 'Review the recorded booking state', description: 'No automatic next action is defined for this state. Refresh the record and review its evidence before proceeding.' };
+  }
+}
+
+export function bookingActivityGroups(rows: OperationsRecord[]) {
+  const groups = [
+    { title: 'Payments & refunds', sections: ['Payment', 'Refund'], empty: 'No payment or refund evidence recorded.' },
+    { title: 'Dispatch & Driver reports', sections: ['Driver dispatch', 'Driver report', 'Trip completion report'], empty: 'No dispatch or Driver activity recorded.' },
+    { title: 'Driver turnaround', sections: ['Driver turnaround'], empty: 'No turnaround record available. Trip completion and resource release are separate steps.' },
+  ];
+  const known = groups.flatMap(group => group.sections);
+  const result = groups.map(group => ({ ...group, rows: rows.filter(row => group.sections.includes(row.fields.Section)) }));
+  const other = rows.filter(row => !known.includes(row.fields.Section));
+  if (other.length) result.push({ title: 'Other recorded activity', sections: [], empty: '', rows: other });
+  return result;
+}

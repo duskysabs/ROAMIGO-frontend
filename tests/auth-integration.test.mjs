@@ -149,7 +149,10 @@ test('account pages retain a booking destination and fall back for invalid or lo
   }
 });
 
-test('customer booking commands enforce origin, role and allowed fields before forwarding', async () => {
+test('customer booking commands enforce origin, role and allowed fields before forwarding', async (t) => {
+  const previousOrigin = process.env.APP_ORIGIN;
+  delete process.env.APP_ORIGIN;
+  t.after(() => { if (previousOrigin === undefined) delete process.env.APP_ORIGIN; else process.env.APP_ORIGIN = previousOrigin; });
   const dependencies = moduleUrl(`
     export const state = { calls: [], role: 'CUSTOMER' };
     export const getSessionState = async () => ({ status: 'authenticated', user: { role: state.role } });
@@ -182,5 +185,18 @@ test('customer booking commands enforce origin, role and allowed fields before f
     assert.equal(state.calls.length, 0);
     assert.equal((await post(body)).status, 201);
     assert.deepEqual(state.calls, [[path, body]]);
+    process.env.APP_ORIGIN = origin;
+    const proxied = (requestOrigin, forwardedHost = 'forged.example') => postCustomerBooking(new Request('http://localhost:10000/api/' + path, {
+      method: 'POST', headers: { ...(requestOrigin ? { origin: requestOrigin } : {}), 'x-forwarded-host': forwardedHost, 'x-forwarded-proto': 'https' }, body: JSON.stringify(body),
+    }), path);
+    state.calls.length = 0;
+    assert.equal((await proxied('https://other.example')).status, 403);
+    assert.equal((await proxied('http://localhost:10000')).status, 403);
+    assert.equal((await proxied('null')).status, 403);
+    assert.equal((await proxied(undefined)).status, 403);
+    assert.equal(state.calls.length, 0);
+    assert.equal((await proxied(origin)).status, 201);
+    assert.deepEqual(state.calls, [[path, body]]);
+    delete process.env.APP_ORIGIN;
   }
 });

@@ -8,13 +8,13 @@ const compiled = ts.transpileModule(original, { compilerOptions: { module: ts.Mo
 let instance = 0;
 async function harness(role = 'STAFF') {
   const mock = dataUrl(`export const state={calls:[]};export const NextResponse={json:(...args)=>Response.json(...args)};
-    export class BackendRequestError extends Error{}
+    export class BackendRequestError extends Error{constructor(message,status){super(message);this.status=status;}}
     export const getSessionState=async()=>(${JSON.stringify(role ? {status:'authenticated',user:{role}} : {status:'unauthenticated'})});
     export const getAccessToken=async()=> 'private-server-token';
     export const isStaffRole=role=>['ADMIN','STAFF'].includes(role);
     export const backendRequest=async(...args)=>{state.calls.push(args);return {items:[],nextCursor:null};};
     export const instance=${++instance};`);
-  const route = await import(dataUrl(compiled.replace(/from (["'])([^"']+)\1/g, (_match,_quote,name) => 'from ' + JSON.stringify(mock))));
+  const route = await import(dataUrl(compiled.replace(/from (["'])([^"']+)\1/g, (_match,_quote,_name) => 'from ' + JSON.stringify(mock))));
   return { route, state:(await import(mock)).state };
 }
 const context = {params:Promise.resolve({resource:'notifications'})};

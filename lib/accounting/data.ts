@@ -1,9 +1,3 @@
-export const accountingNavigation = [
-  ["", "Dashboard", 6], ["payments", "Payments", 7], ["deadlines", "Payment Deadlines", 8], ["assignments", "Assignments", 8],
-  ["receivables", "Accounts Receivable", 8], ["refunds", "Refunds", 9],
-  ["customers", "Customer Accounts", 10], ["reports", "Accounting Reports", 11],
-  ["notifications", "Notifications", 12],
-] as const;
 export type Payment = { id: string; booking: string; customer: string; channel: string; amount: number; received: string; status: string; notes: string };
 export const initialPayments: Payment[] = [
   { id: "PAY-6319", booking: "BKG-2026-0721", customer: "Nina Cruz", channel: "PayMongo", amount: 6800, received: "2026-07-21", status: "Paid", notes: "Online payment" },

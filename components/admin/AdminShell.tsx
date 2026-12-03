@@ -21,8 +21,7 @@ export default function AdminShell({ user, children }: { user: SessionUser; chil
       <button className="staff-nav-close" aria-label="Close administration navigation" onClick={() => setOpen(false)}>×</button>
       <Link href="/admin" className="staff-brand" onClick={() => setOpen(false)}><Image src="/images/staff/dashboard-imgPlanetjLogo1.png" alt="Planet J Rent A Car" width={54} height={54} /><span><strong>ROAMIGO</strong><small>Admin Portal</small></span></Link>
       <div className="staff-role"><small>Workspace</small><strong>Administration</strong><small>People, fleet and booking settings</small></div>
-      <Link className="staff-workspace-switch" href="/staff">Open Booking</Link>
-      <Link className="staff-workspace-switch" href="/accounting">Open Accounting</Link>
+      <Link className="staff-workspace-switch" href="/staff" onClick={() => setOpen(false)}>Open Operations</Link>
       <AdminNavigation onNavigate={() => setOpen(false)} />
       <div className="staff-sidebar-foot"><div className="staff-signout"><LogoutButton /></div></div>
     </aside>

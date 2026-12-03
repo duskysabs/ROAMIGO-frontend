@@ -31,16 +31,6 @@ export const initialBookings: StaffBooking[] = [
   { id: "BKG-2026-0157", type: "Custom Trip", route: "Cebu City → Moalboal", date: "2026-05-26", start: "07:00", end: "18:00", passengers: 8, vehicleId: "V-02", customerId: customers[2].id, status: "Under Review", notes: "Hotel pickup requested.", quotation: null, decisionNotes: "" },
   { id: "BKG-2026-0156", type: "Tour Package", route: "Cebu City Heritage Tour", date: "2026-05-27", start: "08:00", end: "17:00", passengers: 5, vehicleId: "V-04", customerId: customers[1].id, status: "For Payment", notes: "", quotation: 8650, decisionNotes: "Price approved." },
 ];
-export const staffNavigation = [
-  { href: "/staff/turnarounds", label: "Post-trip checks", icon: "fleet" },
-  { href: "/staff", label: "Dashboard", icon: "▦" },
-  { href: "/staff/bookings", label: "Bookings", icon: "▣" },
-  { href: "/staff/calendar", label: "Calendar", icon: "▥" },
-  { href: "/staff/fleet", label: "Fleet Availability", icon: "▦" },
-  { href: "/staff/customers", label: "Customer Records", icon: "♧" },
-  { href: "/staff/reports", label: "Booking Reports", icon: "▧" },
-  { href: "/staff/notifications", label: "Notifications", icon: "♧" },
-];
 export const money = (value: number) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(value);
 export const dateLabel = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 export function vehicleAvailable(vehicleId: string, date: string, start: string, end: string, bookings: StaffBooking[], excludeId?: string) {

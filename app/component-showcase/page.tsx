@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import OperationsUIShowcase from "@/components/operations/OperationsUIShowcase";
 import LocationFieldShowcase from "@/components/bookings/LocationFieldShowcase";
 import {
   Alert,
@@ -111,6 +112,8 @@ export default function ComponentShowcasePage() {
             </FormField>
           </Card>
         </ShowcaseSection>
+
+        <ShowcaseSection title="Operations states" description="Shared Staff and Accounting metrics distinguish loading, unavailable data and actual zero counts. Status colors remain consistent across both groups."><OperationsUIShowcase /></ShowcaseSection>
 
         <ShowcaseSection title="Booking location search" description="The shared booking field supports selection, keyboard navigation, loading, empty results, and recoverable errors.">
           <Card className="max-w-xl"><LocationFieldShowcase /></Card>

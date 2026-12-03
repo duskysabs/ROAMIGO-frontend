@@ -12,11 +12,15 @@ export function PageHeading({ title, description, action }: { title: string; des
   return <div className="staff-page-heading"><div><h1>{title}</h1><p>{description}</p></div>{action}</div>;
 }
 export function Badge({ status }: { status: string }) {
-  const tone = ["Confirmed", "For Payment", "Assigned"].includes(status) ? "blue" : ["Available", "Completed", "Best Match", "Paid", "Refunded", "Current"].includes(status) ? "green" : (["Cancelled", "Unavailable", "Rejected"].includes(status) || status.includes("overdue")) ? "red" : "amber";
+  const normalized = status.trim().toLowerCase().replaceAll("_", " ");
+  const tone = ["confirmed", "dispatched", "assigned", "acknowledged", "in progress", "in trip"].includes(normalized) ? "blue"
+    : ["available", "completed", "best match", "paid", "refunded", "current", "ready", "released", "active"].includes(normalized) ? "green"
+    : ["cancelled", "unavailable", "rejected", "failed", "expired", "blocked"].includes(normalized) || normalized.includes("overdue") ? "red"
+    : ["pending", "for payment", "awaiting payment", "under review", "booking review", "reserved", "open", "turnaround", "processing", "needs review"].includes(normalized) ? "amber" : "neutral";
   return <span className={`staff-badge ${tone}`}>{status}</span>;
 }
-export function Stats({ items }: { items: { label: string; value: string | number; note: string; tone?: string }[] }) {
-  return <div className="staff-stats" data-count={items.length} style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>{items.map((item, i) => <Card className="staff-stat" key={item.label} padding="sm"><span className={`staff-stat-icon tone-${item.tone ?? ["red", "amber", "green", "blue"][i % 4]}`} aria-hidden="true"><StaffIcon name={["bookings", "calendar", "fleet", "reports"][i % 4]} /></span><div><p>{item.label}</p><strong>{item.value}</strong><small>{item.note}</small></div></Card>)}</div>;
+export function Stats({ items, loading = false, unavailable = false }: { items: { label: string; value: string | number; note: string; tone?: string }[]; loading?: boolean; unavailable?: boolean }) {
+  return <div className="staff-stats" aria-busy={loading} data-count={items.length} style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>{items.map((item, i) => <Card className="staff-stat" key={item.label} padding="sm"><span className={`staff-stat-icon tone-${item.tone ?? ["red", "amber", "green", "blue"][i % 4]}`} aria-hidden="true"><StaffIcon name={["bookings", "calendar", "fleet", "reports"][i % 4]} /></span><div><p>{item.label}</p><strong className={loading || unavailable ? "staff-stat-placeholder" : undefined}>{loading ? "Loading..." : unavailable ? "Unavailable" : item.value}</strong><small>{loading ? "Fetching current records" : unavailable ? "Refresh to retry" : item.note}</small></div></Card>)}</div>;
 }
 export function Modal({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);

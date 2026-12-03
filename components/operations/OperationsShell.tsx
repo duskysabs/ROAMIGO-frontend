@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import LogoutButton from "@/components/auth/LogoutButton";
 import StaffIcon from "@/components/staff/StaffIcon";
 import { useMobileNavigation } from "@/components/staff/useMobileNavigation";
@@ -14,13 +14,13 @@ type Props = {
   user: SessionUser;
   section: OperationsSection;
   children: ReactNode;
-  toolbar?: ReactNode;
   feedback?: ReactNode;
   onNavigate?: () => void;
 };
 
-export default function OperationsShell({ user, section, children, toolbar, feedback, onNavigate }: Props) {
+export default function OperationsShell({ user, section, children, feedback, onNavigate }: Props) {
   const pathname = usePathname();
+  const [expanded, setExpanded] = useState<Record<OperationsSection, boolean>>({ booking: section === "booking", accounting: section === "accounting" });
   const { open, setOpen, sidebarRef, mainRef, toggleRef } = useMobileNavigation();
   const groups = operationsNavigation(user.role);
   const currentGroup = groups.find(group => group.id === section);
@@ -44,8 +44,12 @@ export default function OperationsShell({ user, section, children, toolbar, feed
       <div className="staff-role"><small>Workspace</small><strong>Operations</strong><small>{role} access</small></div>
       <div className="operations-navigation-groups">
         {groups.map(group => <section key={group.id} aria-labelledby={`operations-${group.id}-heading`}>
-          <h2 id={`operations-${group.id}-heading`} className="operations-nav-heading">{group.label}</h2>
-          <nav aria-label={`${group.label} navigation`}>{group.links.map(link => <Link key={link.href} href={link.href}
+          <h2 id={`operations-${group.id}-heading`} className="operations-nav-heading"><button type="button" className="operations-group-toggle"
+            aria-expanded={expanded[group.id]} aria-controls={`operations-${group.id}-links`}
+            onClick={() => setExpanded(current => ({ ...current, [group.id]: !current[group.id] }))}>
+            <span>{group.label}</span><span className="operations-group-chevron" aria-hidden="true">{expanded[group.id] ? "⌄" : "›"}</span>
+          </button></h2>
+          <nav id={`operations-${group.id}-links`} hidden={!expanded[group.id]} aria-label={`${group.label} navigation`}>{group.links.map(link => <Link key={link.href} href={link.href}
             aria-current={isOperationsLinkActive(pathname, link.href) ? "page" : undefined} onClick={closeNavigation}>
             <StaffIcon name={link.icon} />{link.label}
           </Link>)}</nav>
@@ -62,11 +66,11 @@ export default function OperationsShell({ user, section, children, toolbar, feed
     {open ? <button className="staff-backdrop" aria-label="Close navigation" onClick={() => setOpen(false)} /> : null}
     <div ref={mainRef} className="staff-main"><header className="staff-topbar">
       <button ref={toggleRef} className="staff-menu-toggle" aria-label="Toggle operations navigation" aria-expanded={open} aria-controls="operations-navigation" onClick={() => setOpen(!open)}>☰</button>
-      {toolbar ?? <span className="operations-page-context">{currentGroup?.label} / <strong>{title}</strong></span>}
+      <div className="operations-page-context"><small>{currentGroup?.label}</small><strong>{title}</strong></div>
       <div className="staff-topbar-actions"><Link className="staff-notification-link" href={`${base}/notifications`} aria-label={`View ${section} notifications`}><StaffIcon name="notifications" /></Link>
-        <div className="staff-user"><span className="staff-avatar">{name.slice(0, 2).toUpperCase()}</span><span><strong>{name}</strong><small>{role} · Operations</small></span></div>
+        <div className="staff-user"><span className="staff-avatar">{name.slice(0, 2).toUpperCase()}</span><span><strong title={name}>{name}</strong><small>{role} · Operations</small></span></div>
       </div>
-    </header><main id="staff-content" className="staff-content">{children}</main></div>
+    </header><main id="staff-content" tabIndex={-1} className="staff-content">{children}</main></div>
     {feedback}
   </div>;
 }

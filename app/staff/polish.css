@@ -179,3 +179,60 @@
 .staff-portal.operations-portal .staff-topbar { font-size: 12px; }
 .operations-page-context { min-width: 0; overflow-wrap: anywhere; }
 .operations-portal .staff-sidebar-foot svg { width: 17px; height: 17px; flex-shrink: 0; }
+
+/* Operations usability: shared navigation, content hierarchy and readable records. */
+.staff-portal.operations-portal .staff-brand { gap: 6px; }
+.staff-portal.operations-portal .staff-role { margin: 12px; padding: 10px 12px; }
+.operations-portal .operations-nav-heading { margin: 8px 12px 2px; font-size: 11px; letter-spacing: .07em; }
+.operations-group-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 8px; font: inherit; color: inherit; text-align: left; text-transform: inherit; letter-spacing: inherit; border-radius: 6px; }
+.operations-group-toggle:hover { background: var(--surface-warm, #fbf7f2); color: var(--foreground); }
+.operations-group-chevron { font-size: 22px; line-height: 1; font-weight: 400; }
+.operations-navigation-groups nav[hidden] { display: none; }
+.staff-portal.operations-portal .staff-sidebar nav a { min-height: 44px; font-size: 13px; }
+.operations-portal .staff-topbar { gap: 16px; }
+.operations-page-context { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.operations-page-context small { font-size: 11px; color: var(--muted-foreground); }
+.operations-page-context strong { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.operations-portal .staff-user { min-width: 0; max-width: 260px; }
+.operations-portal .staff-user > span:last-child { min-width: 0; }
+.operations-portal .staff-user strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.operations-portal .staff-notification-link, .operations-portal .staff-menu-toggle { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; border-radius: 8px; }
+@media(min-width:761px) { .operations-portal .staff-menu-toggle { display: none; } }
+.operations-portal :is(a,button,input,select,textarea):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.operations-portal .staff-page-heading { align-items: flex-start; gap: 20px; }
+.operations-portal .staff-page-heading > div:first-child { min-width: 0; flex: 1; }
+.operations-portal .staff-page-heading p { max-width: 75ch; line-height: 1.65; }
+.operations-portal .staff-panel-head { gap: 16px; flex-wrap: wrap; }
+.operations-portal .staff-panel-head > div { min-width: 0; }
+.operations-portal .staff-panel-head p { line-height: 1.6; }
+.operations-portal .staff-table td { font-size: 13px; line-height: 1.55; vertical-align: top; overflow-wrap: anywhere; }
+.operations-portal .staff-table th { font-size: 11px; letter-spacing: .025em; }
+.operations-portal .staff-table td strong, .operations-portal .staff-table td small { overflow-wrap: anywhere; }
+.operations-portal .staff-stat { min-width: 0; }
+.operations-portal .staff-stat strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.operations-portal .staff-stat strong.staff-stat-placeholder { font-size: 16px; color: var(--muted-foreground); }
+.operations-portal .staff-badge { white-space: normal; max-width: 100%; }
+.operations-portal .staff-badge.neutral { color: var(--muted-foreground); background: var(--muted, #f3f1ee); border-color: var(--border); }
+.operations-portal .staff-filter-bar { align-items: center; }
+.operations-portal .staff-empty { line-height: 1.7; padding: 32px 20px; }
+.operations-portal .staff-content { scroll-margin-top: 80px; }
+@media(max-width:760px) {
+  .staff-portal.operations-portal .staff-topbar { min-height: 64px; gap: 8px; }
+  .operations-portal .staff-topbar-actions { gap: 4px; }
+  .operations-portal .staff-page-heading { flex-direction: column; gap: 14px; }
+  .operations-portal .staff-page-heading > div:not(:first-child) { display: flex; flex-wrap: wrap; width: 100%; }
+  .operations-portal .staff-page-heading > div:not(:first-child) > a, .operations-portal .staff-page-heading > div:not(:first-child) > button { flex: 1 1 150px; }
+  .operations-portal .staff-panel-head > a, .operations-portal .staff-panel-head > button { min-height: 44px; }
+  .operations-portal .staff-responsive-table td { font-size: 13px; }
+  .operations-portal .staff-panel-head { padding: 16px; }
+}
+@media(prefers-reduced-motion:reduce) { .operations-portal *, .operations-portal *::before, .operations-portal *::after { transition: none !important; scroll-behavior: auto !important; } }
+
+.staff-portal.operations-portal label:has(> input[type=checkbox]) { flex-direction: row; align-items: flex-start; gap: 12px; font-weight: 400; line-height: 1.6; }
+.staff-portal.operations-portal input:is([type=checkbox],[type=radio]) { width: 18px; height: 18px; min-height: 18px; padding: 0; flex-shrink: 0; margin-top: 3px; accent-color: var(--primary); }
+.operations-action-review { padding: 20px; border: 1px solid var(--border); border-radius: 9px; background: var(--background, white); }
+.operations-action-review > label { display: flex; flex-direction: column; gap: 8px; }
+.operations-action-review .operations-action-hint { font-size: 12px; color: var(--muted-foreground); line-height: 1.6; }
+.operations-ui-showcase { min-height: 0; padding: 16px; border-radius: 12px; }
+
+.operations-portal .staff-page-heading > div:not(:first-child) > :is(a,button) { white-space: normal; text-align: center; line-height: 1.5; height: auto; }

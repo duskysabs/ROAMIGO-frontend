@@ -308,3 +308,7 @@
 @media(max-width:760px){.operations-records .staff-table { min-width: 0; }.operations-records .staff-table td,.operations-records .staff-table td[data-label=Route],.operations-records .staff-table td[data-label=Details] { min-width: 0; max-width: none; }}
 
 .operations-portal .staff-pagination > div { display: flex; align-items: center; gap: 10px; }
+
+.operations-booking-activity { scroll-margin-top: 90px; min-width: 0; }
+.operations-booking-entry + .operations-booking-entry { border-top: 1px solid var(--border); }
+.operations-booking-entry h3 { padding: 20px 20px 0; font-size: 13px; font-weight: 650; }

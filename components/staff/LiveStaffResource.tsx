@@ -13,7 +13,7 @@ const descriptions: Record<WorkspaceResource, string> = {
   customers: 'Customer names, contact details and booking counts from recorded profiles.',
   reports: 'Booking status totals by departure month in Asia/Manila.',
   fleet: 'Recorded vehicle statuses and designated drivers. Trip eligibility is checked separately during booking.',
-  notifications: 'Your recorded notifications. Read changes are saved to your account.',
+  notifications: 'One inbox for Booking and Accounting. Filter by category or read status. Read changes are saved to your account.',
 };
 
 export default function LiveStaffResource({ resource }: { resource: WorkspaceResource }) {
@@ -26,6 +26,8 @@ export default function LiveStaffResource({ resource }: { resource: WorkspaceRes
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const [category, setCategory] = useState('');
+  const [readStatus, setReadStatus] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const period = resource === 'calendar' || resource === 'reports';
@@ -34,6 +36,7 @@ export default function LiveStaffResource({ resource }: { resource: WorkspaceRes
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ page: String(page), month, search: search.trim() });
+    if (resource === 'notifications') { if (category) params.set('type', category); if (readStatus) params.set('status', readStatus); }
     if (cursors.length) params.set('cursor', cursors[cursors.length - 1]);
     const timer = setTimeout(async () => {
       setLoading(true); setError(''); setData(null);
@@ -48,7 +51,7 @@ export default function LiveStaffResource({ resource }: { resource: WorkspaceRes
       } finally { if (!controller.signal.aborted) setLoading(false); }
     }, 200);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [resource, month, search, page, cursors, revision]);
+  }, [resource, month, search, page, cursors, revision, category, readStatus]);
 
   function reset() { setPage(1); setCursors([]); setData(null); setLoading(true); }
 
@@ -75,17 +78,21 @@ export default function LiveStaffResource({ resource }: { resource: WorkspaceRes
   return <>
     <PageHeading title={workspaceTitles[resource]} description={descriptions[resource]} />
     <div className="staff-filter-bar">
+      {resource === 'notifications' && <>
+        <label>Category<select aria-label="Notification category" value={category} onChange={event => { reset(); setCategory(event.target.value); }}><option value="">All categories</option>{['BOOKING','PAYMENT','ASSIGNMENT','CANCELLATION','REFUND','TRIP','SYSTEM'].map(type => <option key={type} value={type}>{type.charAt(0) + type.slice(1).toLowerCase()}</option>)}</select></label>
+        <label>Read status<select aria-label="Notification read status" value={readStatus} onChange={event => { reset(); setReadStatus(event.target.value); }}><option value="">All notifications</option><option value="unread">Unread</option><option value="read">Read</option></select></label>
+      </>}
       {period && <label>Month<input type="month" value={month} onChange={event => { if (event.target.value) { reset(); setMonth(event.target.value); } }} /></label>}
       {searchable && <input aria-label={`Search ${resource}`} placeholder={resource === 'fleet' ? 'Search model or plate number' : 'Search customer name or phone'} value={search} onChange={event => { reset(); setSearch(event.target.value); }} />}
       <Button variant="outline" size="sm" disabled={loading || saving} onClick={() => { setData(null); setLoading(true); setRevision(value => value + 1); }}>Refresh</Button>
       {resource === 'reports' && <Button size="sm" disabled={loading || !data?.rows.length || Boolean(error)} onClick={exportReport}>Export CSV</Button>}
-      {resource === 'notifications' && <Button size="sm" disabled={loading || saving || Boolean(error)} onClick={() => markRead('all')}>Mark all as read</Button>}
+      {resource === 'notifications' && <Button size="sm" disabled={loading || saving || Boolean(error)} title="Includes notifications outside the current filters" onClick={() => markRead('all')}>Mark entire inbox read</Button>}
     </div>
     {saveError && <p role="alert">{saveError}</p>}
     <Panel title={resource === 'calendar' ? 'Monthly Schedule' : workspaceTitles[resource]}>
       {loading ? <p role="status" className="staff-empty">Loading live records...</p> : error ? <div role="alert" className="staff-form-pad"><p>{error}</p><Button variant="outline" onClick={() => setRevision(value => value + 1)}>Retry</Button></div> : data && <>
         {resource === 'reports' && <p className="staff-form-pad">{data.total} bookings departing in {month}.</p>}
-        {data.rows.length ? <div className="staff-table-wrap"><table className="staff-table"><thead><tr>{data.columns.map(column => <th key={column}>{column}</th>)}{resource === 'notifications' && <th>Actions</th>}</tr></thead><tbody>{data.rows.map(row => <tr key={row.id}>{row.cells.map((cell, index) => <td key={data.columns[index]}>{cell}</td>)}{resource === 'notifications' && <td>{row.href && <Link href={row.href}>Open</Link>}{row.unread && <Button size="sm" variant="outline" disabled={saving} onClick={() => markRead(row.id)}>Mark as read</Button>}</td>}</tr>)}</tbody></table></div> : <Empty text="No recorded data for this selection." />}
+        {data.rows.length ? <div className="staff-table-wrap staff-responsive-table"><table className="staff-table"><thead><tr>{data.columns.map(column => <th scope="col" key={column}>{column}</th>)}{resource === 'notifications' && <th scope="col">Actions</th>}</tr></thead><tbody>{data.rows.map(row => <tr key={row.id}>{row.cells.map((cell, index) => <td key={data.columns[index]} data-label={data.columns[index]}>{cell}</td>)}{resource === 'notifications' && <td data-label="Actions">{row.href && <Link href={row.href}>Open</Link>}{row.unread && <Button size="sm" variant="outline" disabled={saving} onClick={() => markRead(row.id)}>Mark as read</Button>}</td>}</tr>)}</tbody></table></div> : <Empty text="No recorded data for this selection." />}
         {resource !== 'reports' && <div className="staff-pagination"><span>{data.total === null ? `Page ${page}` : `${data.total} records`}</span><div><Button size="sm" variant="outline" disabled={page === 1 || saving} onClick={() => { setData(null); setLoading(true); setPage(value => value - 1); if (resource === 'notifications') setCursors(value => value.slice(0, -1)); }}>Previous</Button><Button size="sm" variant="outline" disabled={saving || (resource === 'notifications' ? !data.nextCursor : page * 20 >= (data.total ?? 0))} onClick={() => { if (resource === 'notifications' && data.nextCursor) setCursors(value => [...value, data.nextCursor!]); setData(null); setLoading(true); setPage(value => value + 1); }}>Next</Button></div></div>}
       </>}
     </Panel>

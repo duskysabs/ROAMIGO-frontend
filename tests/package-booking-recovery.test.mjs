@@ -33,3 +33,52 @@ test('Customer network, invalid success and expired session results retain recov
 test('package review shows entered multiline special requests and omits an empty optional field',async()=>{
  const {render,state}=await harness();let tree=render();assert.ok(nodes(tree).some(node=>node.props?.children==='First line\nSecond line'));state.values[3].specialRequests='  ';tree=render();assert.equal(nodes(tree).some(node=>node.props?.children==='Special requests'),false);
 });
+
+test('quotation requests lock preferences and ignore duplicate submits until completion', async () => {
+  const original = globalThis.fetch;
+  let resolve;
+  let calls = 0;
+  globalThis.fetch = () => { calls++; return new Promise(done => { resolve = done; }); };
+  try {
+    const { render, state } = await harness();
+    state.values[2] = 'customize';
+    const submit = () => nodes(render()).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
+    const first = submit();
+    assert.equal(nodes(render()).find(node => node.type === 'fieldset').props.disabled, true);
+    await submit();
+    assert.equal(calls, 1);
+    resolve(Response.json({ quoteId: 'quote-two', currency: 'PHP', finalQuotedPrice: '4500', expiresAt: '2099-12-01T00:00:00Z' }));
+    await first;
+    assert.equal(state.values[2], 'review');
+    assert.equal(state.values[5].quoteId, 'quote-two');
+  } finally { globalThis.fetch = original; }
+});
+
+test('expired quote session retains preferences and offers login in a separate tab', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({}, { status: 401 });
+  try {
+    const { render, state } = await harness();
+    state.values[2] = 'customize';
+    const before = structuredClone(state.values[3]);
+    await nodes(render()).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
+    assert.equal(state.values[2], 'customize');
+    assert.deepEqual(state.values[3], before);
+    assert.equal(button(render(), 'Log in in another tab').props.target, '_blank');
+    assert.equal(nodes(render()).find(node => node.type === 'fieldset').props.disabled, false);
+  } finally { globalThis.fetch = original; }
+});
+
+test('invalid quote dates, amounts and currencies remain recoverable instead of rendering review', async () => {
+  const original = globalThis.fetch;
+  try {
+    for (const invalid of [{ expiresAt: 'invalid' }, { finalQuotedPrice: 'NaN' }, { finalQuotedPrice: '-1' }, { finalQuotedPrice: '' }, { currency: 'USD' }, { quoteId: '' }]) {
+      globalThis.fetch = async () => Response.json({ quoteId: 'quote-two', currency: 'PHP', finalQuotedPrice: '4500', expiresAt: '2099-12-01T00:00:00Z', ...invalid });
+      const { render, state } = await harness();
+      state.values[2] = 'customize';
+      await nodes(render()).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
+      assert.equal(state.values[2], 'customize');
+      assert.ok(nodes(render()).some(node => node.props?.role === 'alert'));
+    }
+  } finally { globalThis.fetch = original; }
+});

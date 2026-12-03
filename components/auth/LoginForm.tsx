@@ -4,6 +4,8 @@ import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, FormField, Input } from "@/components/ui";
 
+import PasswordInput from "./PasswordInput";
+
 type LoginResult = {
   message?: string;
   redirectTo?: string;
@@ -18,7 +20,6 @@ export default function LoginForm({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -75,36 +76,10 @@ export default function LoginForm({
         />
       </FormField>
 
-      <div>
-        <label
-          htmlFor="password"
-          className="text-sm font-semibold text-foreground"
-        >
-          Password
-        </label>
-        <div className="relative mt-2">
-          <Input
-            id="password"
-            name="password"
-            type={showPassword ? "text" : "password"}
-            autoComplete="current-password"
-            required
-            maxLength={1024}
-            disabled={isSubmitting}
-            className="pr-20"
-          />
-          <button
-            type="button"
-            aria-controls="password"
-            aria-pressed={showPassword}
-            disabled={isSubmitting}
-            onClick={() => setShowPassword((isVisible) => !isVisible)}
-            className="absolute inset-y-0 right-0 flex min-w-16 items-center justify-center rounded-r-xl px-3 text-sm font-semibold text-primary transition-colors hover:bg-surface-warm focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {showPassword ? "Hide" : "Show"}
-          </button>
-        </div>
-      </div>
+      <FormField htmlFor="password" label="Password">
+        <PasswordInput id="password" name="password" autoComplete="current-password"
+          placeholder="Enter your password" maxLength={1024} required disabled={isSubmitting} />
+      </FormField>
 
       {error && <Alert variant="danger">{error}</Alert>}
 

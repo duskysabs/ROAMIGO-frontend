@@ -41,7 +41,7 @@ export default function OperationsShell({ user, section, children, feedback, onN
         <Image src="/images/staff/dashboard-imgPlanetjLogo1.png" alt="Planet J Rent A Car" width={54} height={54} />
         <span><strong>ROAMIGO</strong><small>Operations Portal</small></span>
       </Link>
-      <div className="staff-role"><small>Workspace</small><strong>Operations</strong><small>{role} access</small></div>
+      <div className="staff-role"><strong>Operations Workspace</strong><small>{role} access</small></div>
       <div className="operations-navigation-groups">
         {groups.map(group => <section key={group.id} aria-labelledby={`operations-${group.id}-heading`}>
           <h2 id={`operations-${group.id}-heading`} className="operations-nav-heading"><button type="button" className="operations-group-toggle"

@@ -109,3 +109,78 @@ test('mismatched identity does not establish a session', async () => {
   assert.equal(response.status, 502);
   assert.deepEqual(state.cookies, []);
 });
+
+test('signup matches backend length limits and preserves passwords of any composition', async () => {
+  const dependencies = moduleUrl(`
+    export const received = [];
+    export async function backendRequest(path, init) {
+      received.push(JSON.parse(init.body).password);
+      return { user: { id: 'test' }, nextStep: 'CONFIRM_EMAIL' };
+    }
+    export class BackendRequestError extends Error {}
+    export const setAccessToken = () => { throw Error('Unexpected session'); };
+    export const NextResponse = Response;
+  `);
+  const { POST } = await import(await sourceModule('../app/api/auth/signup/route.ts', {
+    '@/lib/api/backend': dependencies,
+    '@/lib/auth/session': dependencies,
+    '@/lib/auth/types': typesUrl,
+    '@/lib/auth/password': await sourceModule('../lib/auth/password.ts'),
+    'next/server': dependencies,
+  }));
+  const submit = password => POST(new Request('https://roamigo.example/api/auth/signup', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'signup@example.test', password }),
+  }));
+  for (const password of ['', '1234567', 'A😀abcde', '☺️'.repeat(7), 'x'.repeat(129)]) {
+    assert.equal((await submit(password)).status, 400);
+  }
+  const valid = ['abcdefgh', '12345678', 'abc def ', '☺️'.repeat(8), '😀'.repeat(128), 'x'.repeat(128)];
+  for (const password of valid) assert.equal((await submit(password)).status, 201);
+  assert.deepEqual((await import(dependencies)).received, valid);
+});
+
+test('account pages retain a booking destination and fall back for invalid or looping destinations', async () => {
+  const { safeRedirectPath } = await import(await sourceModule('../lib/auth/redirect.ts', { './roles': rolesUrl }));
+  const path = '/my-bookings?tab=pending#details';
+  assert.equal(safeRedirectPath([path]), path);
+  for (const invalid of [undefined, '/auth/signup', '/api/auth/session', '/my-\nbookings']) {
+    assert.equal(safeRedirectPath(invalid), '/my-bookings');
+  }
+});
+
+test('customer booking commands enforce origin, role and allowed fields before forwarding', async () => {
+  const dependencies = moduleUrl(`
+    export const state = { calls: [], role: 'CUSTOMER' };
+    export const getSessionState = async () => ({ status: 'authenticated', user: { role: state.role } });
+    export const getAccessToken = async () => 'test-token';
+    export const clearAccessToken = async () => {};
+    export class BackendRequestError extends Error {}
+    export async function backendRequest(path, init) {
+      state.calls.push([path, JSON.parse(init.body)]);
+      return { id: 'test' };
+    }
+  `);
+  const { postCustomerBooking } = await import(await sourceModule('../lib/bookings/customer-command.ts', {
+    '@/lib/api/backend': dependencies, '@/lib/auth/session': dependencies,
+  }));
+  const { state } = await import(dependencies);
+  const origin = 'https://roamigo.example';
+  for (const [path, body] of [
+    ['bookings', { quoteId: 'quote', idempotencyKey: 'key' }],
+    ['bookings/quote', { bookingType: 'TOUR_PACKAGE', tourPackageId: 'package', passengerCount: 3 }],
+  ]) {
+    const post = (data, requestOrigin = origin) => postCustomerBooking(new Request(origin + '/api/' + path, {
+      method: 'POST', headers: { origin: requestOrigin }, body: JSON.stringify(data),
+    }), path);
+    state.calls.length = 0;
+    assert.equal((await post(body, 'https://other.example')).status, 403);
+    state.role = 'STAFF';
+    assert.equal((await post(body)).status, 403);
+    state.role = 'CUSTOMER';
+    assert.equal((await post({ ...body, customerUserId: 'another-customer' })).status, 400);
+    assert.equal(state.calls.length, 0);
+    assert.equal((await post(body)).status, 201);
+    assert.deepEqual(state.calls, [[path, body]]);
+  }
+});

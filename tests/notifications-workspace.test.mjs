@@ -14,7 +14,7 @@ async function harness(role = 'STAFF') {
     export const isStaffRole=role=>['ADMIN','STAFF'].includes(role);
     export const backendRequest=async(...args)=>{state.calls.push(args);return {items:[],nextCursor:null};};
     export const instance=${++instance};`);
-  const route = await import(dataUrl(compiled.replace(/from (["'])([^"']+)\1/g, (_match,_quote,_name) => 'from ' + JSON.stringify(mock))));
+  const route = await import(dataUrl(compiled.replace(/from (["'])([^"']+)\1/g, () => 'from ' + JSON.stringify(mock))));
   return { route, state:(await import(mock)).state };
 }
 const context = {params:Promise.resolve({resource:'notifications'})};

@@ -65,3 +65,7 @@ When adding or materially changing a shared component:
 - Call out intentional deviations from this guide.
 - Run the repository lint and build commands before merge.
 - Avoid mixing a broad redesign with unrelated feature work.
+
+## Operations navigation
+
+Booking and Accounting use the feature-level `OperationsShell` with labelled sidebar groups, the existing Staff icon set and mobile navigation behavior. Reuse this shell for operational pages instead of adding workspace-switch links or a separate sidebar. Keep server access checks and feature-specific data providers in their existing layouts. See `docs/OPERATIONS_WORKSPACE.md` for role and verification details.

@@ -5,7 +5,7 @@ import "./staff.css";
 
 import "@/app/staff/polish.css";
 
-export const metadata: Metadata = { title: "Booking Staff | ROAMIGO", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Operations | ROAMIGO", robots: { index: false, follow: false } };
 
 export default async function StaffLayout({ children }: { children: React.ReactNode }) {
   const user = await requireStaff("booking");

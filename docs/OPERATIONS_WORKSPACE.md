@@ -1,0 +1,15 @@
+# Operations workspace
+
+Booking and Accounting share `components/operations/OperationsShell.tsx`, including the sidebar, identity, mobile drawer and sign-out. Sidebar groups reflect operational responsibilities, not separate backend roles. Navigation is declared in `lib/operations/navigation.ts`.
+
+- Verified STAFF and ADMIN accounts can use both groups. Only ADMIN sees the Administration link.
+- Existing `/staff` and `/accounting` URLs, bookmarks, login destinations and server checks remain valid.
+- Booking and Accounting retain their own overview pages and feature providers. Preview notices still identify sections without live integrations.
+- Customer and Driver accounts remain outside these workspaces. Sidebar visibility does not grant access; server layouts, pages and API routes still enforce authorization.
+- The sidebar scrolls independently so all groups remain reachable on short screens. The existing mobile focus trap, Escape handling, backdrop and close controls are reused.
+
+This change does not add separate Booking Staff or Accounting Staff roles, combine dashboard metrics, or implement a payment ledger.
+
+## Verification
+
+User-run verification passed on December 3, 2026: 8 focused navigation and Staff-access tests, lint, and the production build including TypeScript. Browser verification has not been run for this change. Before release, check Staff and Admin, booking detail deep links, Accounting routes, sidebar scrolling and the mobile drawer at 390px.

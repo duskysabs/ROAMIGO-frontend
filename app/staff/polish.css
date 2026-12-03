@@ -168,3 +168,14 @@
   .accounting-portal .staff-filter-bar > input { flex: 0 1 380px; }
   .accounting-portal .staff-filter-bar select { min-width: 150px; }
 }
+
+/* Shared navigation for Booking and Accounting. */
+.staff-portal.operations-portal .staff-sidebar { overflow: hidden; }
+.operations-portal .staff-brand, .operations-portal .staff-role, .operations-portal .staff-sidebar-foot { flex-shrink: 0; }
+.operations-navigation-groups { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; }
+.operations-nav-heading { margin: 16px 20px 4px; color: var(--muted-foreground); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.staff-portal.operations-portal .staff-sidebar nav a { min-height: 39px; padding: 10px 11px; gap: 12px; }
+.staff-portal.operations-portal .staff-sidebar nav a[aria-current=page] { background: var(--primary); color: white; box-shadow: 0 4px 6px #a90e0e24; }
+.staff-portal.operations-portal .staff-topbar { font-size: 12px; }
+.operations-page-context { min-width: 0; overflow-wrap: anywhere; }
+.operations-portal .staff-sidebar-foot svg { width: 17px; height: 17px; flex-shrink: 0; }

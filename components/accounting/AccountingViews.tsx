@@ -6,7 +6,7 @@ import { Badge, Empty, Modal, PageHeading, Panel } from "@/components/staff/Staf
 import { csvCell, money } from "@/lib/staff/data";
 import { accounts, receivables, receivablesReference, receivablesSummary, type Refund } from "@/lib/accounting/data";
 import { useAccounting } from "./AccountingProvider";
-import { AccountingIcon } from "./AccountingShell";
+import { AccountingIcon } from "./AccountingIcon";
 
 function Table({ headings, children }: { headings: string[]; children: ReactNode }) {
   const rows = Children.map(children, row => {

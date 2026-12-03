@@ -8,6 +8,9 @@ const paths: Record<string, string> = {
   customers: "M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M5 21v-3a7 7 0 0 1 14 0v3 M19 4a3 3 0 0 1 0 6 M22 19v-2a5 5 0 0 0-3-4",
   reports: "M4 3v18h17 M8 16v-4 M13 16V8 M18 16V5",
   notifications: "M5 17h14l-2-3V9a5 5 0 0 0-10 0v5z M10 21h4",
+  payments: "M3 5h18v14H3z M3 10h18 M7 15h4",
+  help: "M9 8a3 3 0 1 1 5 2c-2 1-2 2-2 4 M12 18h.01 M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20",
+  logout: "M9 3H4v18h5 M10 12h11 M17 8l4 4-4 4",
   search: "M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0 M15 15l6 6",
   arrow: "M5 12h14 M13 6l6 6-6 6",
 };

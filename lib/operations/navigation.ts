@@ -1,8 +1,20 @@
 import type { ApplicationRole } from "@/lib/auth/roles";
 
-export type OperationsSection = "booking" | "accounting";
+export type OperationsSection = "administration" | "booking" | "accounting";
 export type OperationsLink = { href: string; label: string; icon: string };
 export type OperationsGroup = { id: OperationsSection; label: string; links: OperationsLink[] };
+
+const administrationGroup: OperationsGroup = {
+  id: "administration", label: "Administration", links: [
+    { href: "/admin", label: "Overview", icon: "dashboard" },
+    { href: "/admin/payment-policy", label: "Payment Policy", icon: "payments" },
+    { href: "/admin/staff", label: "Staff", icon: "customers" },
+    { href: "/admin/vehicles", label: "Vehicles", icon: "fleet" },
+    { href: "/admin/drivers", label: "Drivers", icon: "customers" },
+    { href: "/admin/packages", label: "Tour Packages", icon: "bookings" },
+    { href: "/admin/pricing", label: "Pricing", icon: "reports" },
+  ],
+};
 
 const groups: OperationsGroup[] = [
   { id: "booking", label: "Booking", links: [
@@ -21,11 +33,11 @@ const groups: OperationsGroup[] = [
 ];
 
 export function operationsNavigation(role: ApplicationRole | null): OperationsGroup[] {
-  return role === "STAFF" || role === "ADMIN" ? groups : [];
+  return role === "ADMIN" ? [administrationGroup, ...groups] : role === "STAFF" ? groups : [];
 }
 
 export function isOperationsLinkActive(pathname: string, href: string): boolean {
-  if (href === "/staff" || href === "/accounting") return pathname === href;
+  if (href === "/admin" || href === "/staff" || href === "/accounting") return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 

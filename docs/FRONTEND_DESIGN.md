@@ -68,11 +68,11 @@ When adding or materially changing a shared component:
 
 ## Operations navigation
 
-Booking and Accounting use the feature-level `OperationsShell` with labelled sidebar groups, the existing Staff icon set and mobile navigation behavior. Reuse this shell for operational pages instead of adding workspace-switch links or a separate sidebar. Keep server access checks and feature-specific data providers in their existing layouts. See `docs/OPERATIONS_WORKSPACE.md` for role and verification details.
+Administration, Booking and Accounting use the feature-level `OperationsShell` with labelled sidebar groups, the existing Staff icon set and mobile navigation behavior. Reuse this shell for operational pages instead of adding workspace-switch links or a separate sidebar. Keep server access checks and feature-specific data providers in their existing layouts. See `docs/OPERATIONS_WORKSPACE.md` for role and verification details.
 
 ## Operations usability
 
-- The active sidebar group starts expanded. Booking and Accounting group buttons remain keyboard accessible and expose their expanded state. Collapsed links are excluded from focus navigation.
+- The active sidebar group starts expanded. Administration, Booking and Accounting group buttons remain keyboard accessible and expose their expanded state. Collapsed links are excluded from focus navigation.
 - Keep search and filters close to the page they affect. The shared topbar identifies the section and page rather than presenting a broad search without matching behavior.
 - Reuse `StaffUI` page headings, panels, metric cards and badges. `Stats` supports opt-in `loading` and `unavailable` states; never substitute a zero count for either state.
 - Operational badges recognize underscore-separated and display labels. Active trip states use informational styling, completion uses success, blocked/failed states use danger, pending states use warning, and unknown states use neutral styling.

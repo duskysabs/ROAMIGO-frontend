@@ -6,8 +6,9 @@ const source = await readFile(new URL('../lib/operations/navigation.ts', import.
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } });
 const { operationsNavigation, operationsInboxHref, isOperationsLinkActive } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 
-test('only operator roles receive both operational navigation groups', () => {
-  for (const role of ['STAFF', 'ADMIN']) assert.deepEqual(operationsNavigation(role).map(group => group.id), ['booking', 'accounting']);
+test('Admin receives all three categories while Staff receives only operational groups', () => {
+  assert.deepEqual(operationsNavigation('ADMIN').map(group => group.id), ['administration', 'booking', 'accounting']);
+  assert.deepEqual(operationsNavigation('STAFF').map(group => group.id), ['booking', 'accounting']);
   for (const role of ['CUSTOMER', 'DRIVER', null]) assert.deepEqual(operationsNavigation(role), []);
 });
 
@@ -18,6 +19,9 @@ test('detail routes select their section without selecting overview or prefix co
   assert.equal(isOperationsLinkActive('/staff/bookings-other', '/staff/bookings'), false);
   assert.equal(isOperationsLinkActive('/accounting/payments', '/accounting'), false);
   assert.equal(isOperationsLinkActive('/accounting/payments', '/accounting/payments'), true);
+  assert.equal(isOperationsLinkActive('/admin/payment-policy', '/admin'), false);
+  assert.equal(isOperationsLinkActive('/admin/staff/123', '/admin/staff'), true);
+  assert.equal(isOperationsLinkActive('/admin/staff-other', '/admin/staff'), false);
 });
 
 test('notifications use one shared route rather than duplicate functional-group links', () => {
@@ -29,4 +33,13 @@ test('workspace consolidates calendar, deadlines, balances and reports without d
   const links=operationsNavigation('STAFF').flatMap(group=>group.links);
   for(const retired of ['/staff/calendar','/staff/turnarounds','/accounting/deadlines','/accounting/receivables','/accounting/customers','/accounting/reports']) assert.equal(links.some(link=>link.href===retired),false);
   assert.equal(links.find(link=>link.href==='/accounting/assignments').label,'Allocation & recovery');
+});
+
+test('Administration links stay in the shared sidebar and are absent for Staff', () => {
+  const admin = operationsNavigation('ADMIN').find(group => group.id === 'administration');
+  assert.deepEqual(admin.links.map(link => link.href), [
+    '/admin', '/admin/payment-policy', '/admin/staff', '/admin/vehicles',
+    '/admin/drivers', '/admin/packages', '/admin/pricing',
+  ]);
+  assert.equal(operationsNavigation('STAFF').flatMap(group => group.links).some(link => link.href.startsWith('/admin')), false);
 });

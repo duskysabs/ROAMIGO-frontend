@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const source=await readFile(new URL('../lib/operations/records.ts',import.meta.url),'utf8');
 const {outputText}=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext}});
-const {parseRecords,calendarDays,recordsForDay,bookingGuidance,bookingActivityGroups}=await import('data:text/javascript;base64,'+Buffer.from(outputText).toString('base64'));
+const {parseRecords,calendarDays,recordsForDay,bookingGuidance,bookingActivityGroups,recordsPageNumber,recordsReturnPath}=await import('data:text/javascript;base64,'+Buffer.from(outputText).toString('base64'));
 const id='00000000-0000-4000-8000-000000000001';
 test('calendar uses Manila day boundaries and excludes a midnight return from the next day',()=>{
   const rows=[{id,fields:{},startsAt:'2026-12-02T16:00:00Z',endsAt:'2026-12-03T16:00:00Z'}];
@@ -35,4 +35,13 @@ test('booking activity retains unknown evidence and separates refunds, Driver re
   assert.deepEqual(groups.map(group=>group.rows.length),[2,3,1,1]);
   assert.equal(groups.flatMap(group=>group.rows).length,rows.length);
   assert.deepEqual(bookingActivityGroups([]).map(group=>group.rows.length),[0,0,0]);
+});
+
+
+test('record pages and return navigation reject unsafe or malformed values',()=>{
+  assert.equal(recordsPageNumber('3'),3);
+  for(const value of [null,'0','-1','1.5','9999999999999999','oops'])assert.equal(recordsPageNumber(value),1);
+  const target='/accounting/payments?view=pending&search=Synthetic&page=2';
+  assert.equal(recordsReturnPath(target),target);
+  for(const value of ['https://foreign.example','//foreign.example','/admin','/staff/bookings/other','/staff/bookings#hidden','/accounting/payments\\evil',undefined])assert.equal(recordsReturnPath(value),'/staff/bookings');
 });

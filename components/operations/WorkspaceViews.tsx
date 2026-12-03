@@ -11,7 +11,7 @@ function Tabs({items,active}:{items:{href:string;label:string;key:string}[];acti
 }
 export function BookingsWorkspace(){
   const params=useSearchParams();const view=params.get('view')||'all';const search=params.get('search')||'';const customerId=params.get('customerId')||'';
-  return <><Tabs active={view} items={[{key:'all',label:'All bookings',href:'/staff/bookings'},{key:'calendar',label:'Calendar',href:'/staff/bookings?view=calendar'},{key:'reviews',label:'Outsourced reviews',href:'/staff/bookings?view=reviews'}]}/>{view==='reviews'?<BookingReviewsView/>:<RecordsWorkspace key={view+search+customerId} resource={view==='calendar'?'calendar':'bookings'} initialSearch={search} customerId={customerId}/>}</>;
+  return <><Tabs active={view} items={[{key:'all',label:'All bookings',href:'/staff/bookings'},{key:'calendar',label:'Calendar',href:'/staff/bookings?view=calendar'},{key:'reviews',label:'Booking reviews',href:'/staff/bookings?view=reviews'}]}/>{view==='reviews'?<BookingReviewsView/>:<RecordsWorkspace key={view+search+customerId} resource={view==='calendar'?'calendar':'bookings'} initialSearch={search} customerId={customerId}/>}</>;
 }
 export function PaymentsWorkspace(){
   const params=useSearchParams();const view=params.get('view')||'records';const bookingId=params.get('bookingId');

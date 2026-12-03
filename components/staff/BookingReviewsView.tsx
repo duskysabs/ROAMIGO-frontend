@@ -99,13 +99,13 @@ export default function BookingReviewsView() {
   return <>
     <PageHeading
       title="Booking reviews"
-      description="Review customer requests that need an outsourced vehicle and driver."
+      description="Review requests requiring payment deadline review or outsourced transport."
       action={<div className="flex flex-wrap gap-3"><Button href="/staff/bookings/new" size="sm" className="staff-button">Create face-to-face booking</Button><Button size="sm" variant="outline" className="staff-button" onClick={retry} disabled={state.status === "loading"}>Refresh</Button></div>}
     />
     <Stats loading={state.status === "loading"} unavailable={state.status === "error"} items={[
       { label: "Pending reviews", value: reviews.length, note: "awaiting resolution", tone: "amber" },
       { label: "Details recorded", value: recorded, note: "awaiting customer decision", tone: "green" },
-      { label: "Resources needed", value: reviews.length - recorded, note: "external option not recorded", tone: "red" },
+      { label: "Awaiting review", value: reviews.length - recorded, note: "payment deadline or transport review", tone: "red" },
     ]} />
     <div className="staff-stack">
     <div className="staff-filter-bar">
@@ -140,7 +140,7 @@ export default function BookingReviewsView() {
               <td data-label="Schedule">{formatDateTime(review.startDatetime)}<small>to {formatDateTime(review.endDatetime)}</small></td>
               <td data-label="Passengers">{review.passengerCount}</td>
               <td data-label="Requested Vehicle">{formatVehicleType(review.vehicleType.vehicleType)}</td>
-              <td data-label="Fulfillment"><Badge status={review.outsourcedDetails ? "Details recorded" : "Resources needed"} /></td>
+              <td data-label="Fulfillment"><Badge status={review.requiresPaymentReview ? "Payment deadline review" : review.outsourcedDetails ? "Details recorded" : "Resources needed"} /></td>
               <td data-label="Handler">{review.reviewClaim.claimedBy ? [review.reviewClaim.claimedBy.firstName, review.reviewClaim.claimedBy.lastName].join(" ") : "Unclaimed"}</td>
                   <td data-label="Action"><Button href={`/staff/bookings/${review.id}?review=1`} size="sm" variant="outline" className="staff-button">Review</Button></td>
             </tr>)}</tbody>

@@ -181,7 +181,7 @@ export default function BookingReviewDetails({ id, actorUserId, isAdmin }: { id:
   return <>
     <PageHeading
       title="Booking review"
-      description="Record an outsourced transport option or reject the request if it cannot be fulfilled."
+      description={review.requiresPaymentReview ? "The payment cutoff has passed. Discuss a new eligible schedule with the Customer or decline this request. No payment extension is approved." : "Record an outsourced transport option or reject the request if it cannot be fulfilled."}
       action={<Button href="/staff/bookings" variant="outline" size="sm" className="staff-button">Back to reviews</Button>}
     />
     <div className="staff-booking-summary">
@@ -224,7 +224,8 @@ export default function BookingReviewDetails({ id, actorUserId, isAdmin }: { id:
         </Panel>
       </div>
       <div className="staff-stack">
-        <Panel
+        {review.requiresPaymentReview && <Panel title="Payment deadline review"><div className="staff-form-pad"><p>Payment and allocation are blocked. Discuss a new eligible schedule with the Customer before declining this request. This screen cannot grant a payment extension.</p><Button variant="outline" disabled={!canProcess || saving || claimBusy} onClick={() => setRejecting(true)}>Reject review</Button></div></Panel>}
+        {!review.requiresPaymentReview && <Panel
           title={details ? "Update outsourced transport" : "Record outsourced transport"}
           subtitle="The customer will review the vehicle and driver after these details are saved."
         >
@@ -245,7 +246,7 @@ export default function BookingReviewDetails({ id, actorUserId, isAdmin }: { id:
               <Button type="button" variant="outline" className="staff-button" disabled={saving} onClick={() => { setFormError(""); setRejecting(true); }}>Reject review</Button>
             </div>
           </fieldset></form>
-        </Panel>
+        </Panel>}
         <Panel title="Offer and decision history"><div className="staff-form-pad">
           {review.reviewEvents.length ? <ol className="space-y-4">{review.reviewEvents.map(item => <li key={item.id} className="border-b border-border pb-4 last:border-0">
             <strong>{item.action.replaceAll('_', ' ').toLowerCase()}{item.offerVersion ? ' (version ' + item.offerVersion + ')' : ''}</strong>
@@ -257,14 +258,14 @@ export default function BookingReviewDetails({ id, actorUserId, isAdmin }: { id:
         </div></Panel>
         <Panel title="What happens next">
           <div className="staff-form-pad">
-            <p className="staff-footnote">After outsourced details are saved, the customer can approve the option and continue to payment, or reject it and cancel the booking.</p>
+            <p className="staff-footnote">{review.requiresPaymentReview ? "Payment and allocation stay blocked. Contact the Customer about a new eligible booking schedule, or reject this request with a reason. Existing deadlines cannot be extended." : "After outsourced details are saved, the customer can approve the option and continue to payment, or reject it and cancel the booking."}</p>
           </div>
         </Panel>
       </div>
     </div>
     {rejecting ? <Modal title="Reject booking review" onClose={() => { setRejecting(false); setFormError(""); }}>
       <form className="staff-form-pad" onSubmit={submitRejection}>
-        <p>Reject this review only when a suitable outsourced vehicle and driver cannot be secured. The customer will be notified.</p>
+        <p>{review.requiresPaymentReview ? "Decline this after-cutoff request only after reviewing it. The Customer will be notified of your reason." : "Reject this review only when a suitable outsourced vehicle and driver cannot be secured. The customer will be notified."}</p>
         <label>Reason<textarea name="reason" required maxLength={2000} rows={5} placeholder="Explain why the request cannot be fulfilled." /></label>
         {formError ? <p className="staff-error" role="alert">{formError}</p> : null}
         <div className="staff-modal-actions">

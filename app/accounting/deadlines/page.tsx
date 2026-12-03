@@ -1,3 +1,3 @@
+import { redirect } from 'next/navigation';
 import { requireStaff } from '@/lib/auth/require-staff';
-import PaymentDeadlineQueue from '@/components/accounting/PaymentDeadlineQueue';
-export default async function Page() { await requireStaff('accounting'); return <PaymentDeadlineQueue />; }
+export default async function Page(){await requireStaff('accounting');redirect('/accounting/payments?view=balances');}

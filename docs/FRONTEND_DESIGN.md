@@ -79,3 +79,7 @@ Booking and Accounting use the feature-level `OperationsShell` with labelled sid
 - Tables wrap long references, retain legible body text and preserve the existing labelled mobile row pattern. Keep primary actions reachable on narrow screens.
 - Native checkbox sizing and row labels must remain compact inside the Staff form styles. Every evidence field needs a matching label and stable ID.
 - `/component-showcase` includes interactive metric loading/error examples and operational status badges through `OperationsUIShowcase`.
+
+## Operations record views
+
+`RecordsWorkspace` and `WorkspaceViews` are feature compositions of existing Button, Alert, StaffUI Panel/Modal/Badge/Stats and labelled tables. They own the calendar, drill-down and report layout rather than adding globally shared components. Payment deadline badges use warning for Due within 3 days and danger for Overdue; both are represented in OperationsUIShowcase. See OPERATIONS_RECORDS.md for data semantics and verification status.

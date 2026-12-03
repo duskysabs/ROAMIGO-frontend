@@ -1,6 +1,3 @@
-import { requireStaff } from "@/lib/auth/require-staff";
-import { CustomerAccountsView } from "@/components/accounting/AccountingViews";
-export default async function Page() {
-  await requireStaff("accounting");
-  return <CustomerAccountsView />;
-}
+import { redirect } from 'next/navigation';
+import { requireStaff } from '@/lib/auth/require-staff';
+export default async function Page(){await requireStaff('accounting');redirect('/accounting/payments?view=balances');}

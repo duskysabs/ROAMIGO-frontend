@@ -1,0 +1,69 @@
+# Operations records and navigation
+
+## Current local implementation
+
+- Bookings contains All bookings, Calendar and Outsourced reviews. The calendar is a seven-column Manila month view. Events and booking rows open the same details dialog, with a dedicated booking page available.
+- Booking details include quote, received funds, balance, deadline, payment audit evidence, assigned Driver and vehicle, Driver event notes, trip completion and turnaround checks.
+- Customer and Fleet records have detail actions. Customer records link to matching booking history.
+- Payments contains All payments, Pending manual review, Payment history and Customer balances/deadlines. All payment records include method, channel/provider, reference and status. Manual verification commands are unchanged.
+- A booking awaiting payment links to manual recording with its UUID prefilled. Recording alone does not prove payment or reduce a balance.
+- Balances are calculated per booking awaiting payment, using exact quoted amounts minus PAID/CONFIRMED records. They are not a corporate credit facility. The separate AccountsReceivable table currently has no application write lifecycle; this view does not pretend otherwise.
+- Deadline badges identify overdue and due-within-three-days bookings. This display threshold does not change the saved payment policy or automatically cancel a booking.
+- Allocation & recovery retains the existing paid-booking recovery actions. It is not an all-dispatch list.
+- Refunds reads persisted refund records. The original payment channel and method are displayed separately from refund method and reference. No provider refund is initiated by this screen, and no fake status update is offered.
+- Reports contains monthly booking statistics and collections/refunds, with counts, progress bars and CSV exports from the loaded live data. Collections are not accounting revenue. Refund totals use processed dates; payment totals use paid dates, falling back to record dates when paid dates are absent.
+- My profile updates only the signed-in operator's name, phone and address through the existing backend update endpoint. It cannot change roles, employment or credentials.
+- The separate Staff post-trip page redirects to Bookings. Drivers complete their own turnaround, resolve their own reported issues and explicitly confirm readiness. Server ownership, checklist, maintenance, hold and pairing checks remain mandatory. Legacy Staff endpoints remain for compatibility.
+
+## Routes and consolidation
+
+Calendar, payment deadlines, receivables, Customer Accounts and Accounting Reports legacy URLs redirect to their corresponding consolidated views. The sidebar retains Booking Overview, Bookings, Fleet, Customers, Reports, Accounting Overview, Payments, Allocation & recovery, Refunds and one notification inbox.
+
+New reads use the authenticated `/api/operations/[resource]` proxy and backend `/staff/records/*`. Unknown resources, filters and non-operator identities are rejected. Provider secrets and checkout credentials are never selected into these records.
+
+## Verification status
+
+On December 3, 2026 the user reported all 13 focused frontend tests, lint and build passing. They also reported the Driver PWA tests (4), lint and build passing, plus backend unit tests (14), current-checkout HTTP tests (15), lint/build and complete 109/109 API inventory coverage. The backend then passed all 31 PostgreSQL integration cases after all 19 migrations were applied to a fresh disposable local PostgreSQL 17 container. Reads of all seven record resources, refund evidence and booking Driver activity succeeded against disposable fixtures. The temporary database container was stopped after verification. Browser verification remains pending: the local applications were not listening when checked. No hosted financial records were changed or deployments triggered.
+
+Run backend first, then frontend and Driver PWA. Deploy the backend before either frontend so the new endpoints exist. No database migration is introduced.
+
+Backend:
+
+```bash
+npm test -- test/unit/operations-records.spec.ts test/unit/turnaround.service.spec.ts
+npm run test:e2e -- test/e2e/operations-records.e2e-spec.ts test/e2e/driver.e2e-spec.ts
+npm run postman:coverage
+npm run lint
+npm run build
+```
+
+Frontend:
+
+```bash
+node --test tests/operations-records.test.mjs tests/operations-records-access.test.mjs tests/operations-navigation.test.mjs tests/notifications-workspace.test.mjs
+pnpm lint
+pnpm build
+```
+
+Driver PWA:
+
+```bash
+node --test tests/driver-identity.test.mjs tests/driver-flow.test.mjs
+pnpm lint
+pnpm build
+```
+
+Browser rehearsal: open the same booking from calendar, booking list, payment history and customer search. Verify Driver report notes and payment channel/reference; test monthly report exports against visible totals. Complete one synthetic Driver turnaround, confirm release, refresh Fleet and confirm availability. Test unresolved issue, another Driver's ID, incomplete checklist and active maintenance rejection. Check keyboard dialog dismissal and mobile horizontal calendar scrolling. Verify profile refresh and rejected role injection.
+
+Calendar and ordinary lists show up to 30 bookings per page. The calendar explicitly warns when the month has additional pages. Booking details show all recorded activity for that booking. Balance rows are per booking, not aggregated customer credit accounts.
+
+The disposable PostgreSQL turnaround case now exercises both Staff and owning-Driver release. Both paths passed in the disposable database verification described above. For a repeat run, use the backend documentation/testing/manual-payments-postgres.md setup before `npm run test:postgres`; do not point that suite at the shared hosted database.
+
+
+## December 3 browser rehearsal and follow-up checks
+
+Local Chrome incognito verified live Bookings, calendar event drill-down, booking Driver reports/turnaround history, payment details and booking navigation, exact customer history, monthly statistics and a CSV matching the visible totals. Staff profile address changes persisted and were restored to blank. Shared-project Refunds returned the true empty state. Driver readiness was exercised on a separate clearly labelled synthetic fixture in 390px mobile emulation, including issue blocking/resolution and Driver-owned release; Staff Fleet showed AVAILABLE afterward. Database evidence confirmed the owning actor, one release event, released hold and available resources. No payment was created for that readiness-only fixture.
+
+Browser-discovered fixes cover crowded tables, pagination spacing, optional existing phone numbers, closed-booking payment labels and readiness confirmation wording. The Driver now reads and displays actual availability from `/driver/me`. Focused checks after these changes passed: backend 16, frontend 14, Driver 5, plus lint/build in all three repositories. The disposable PostgreSQL lifecycle suite passed 31 cases. Existing historical PayMongo records store method OTHER; no card method is inferred.
+
+After the user restarted the backend and Driver production processes, the final browser checks passed: the closed-booking settlement label and explicit Driver AVAILABLE status are visible. The initial connected release flow itself passed before those wording/display changes. No deployment or Git delivery was performed.

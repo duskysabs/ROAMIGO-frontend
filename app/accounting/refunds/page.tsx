@@ -1,6 +1,3 @@
-import { requireStaff } from "@/lib/auth/require-staff";
-import { RefundsView } from "@/components/accounting/AccountingViews";
-export default async function Page() {
-  await requireStaff("accounting");
-  return <RefundsView />;
-}
+import { requireStaff } from '@/lib/auth/require-staff';
+import RecordsWorkspace from '@/components/operations/RecordsWorkspace';
+export default async function Refunds(){await requireStaff('accounting');return <RecordsWorkspace resource="refunds"/>;}

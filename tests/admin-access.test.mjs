@@ -100,10 +100,13 @@ test("pricing switches require explicit confirmation and a bounded unique set of
 test('payment policy activation validates settings, reviewed version and confirmation', async () => {
   const session = { status: 'authenticated', user: { role: 'ADMIN' } };
   const values = { daysBefore: 3, cutoffMinute: 1020, lateBookingMode: 'REJECT', graceMinutes: 0, expectedActiveId: null };
-  for (const change of [{ ...values, daysBefore: 31 }, { ...values, cutoffMinute: 1440 }, { ...values, expectedActiveId: 'invalid' }, { ...values, lateBookingMode: 'GRACE', graceMinutes: 0 }, { ...values, timezone: 'UTC' }, { ...values, automaticCancellationEnabled: true }]) {
+  for (const change of [{ ...values, daysBefore: 31 }, { ...values, cutoffMinute: 1440 }, { ...values, expectedActiveId: 'invalid' }, { ...values, lateBookingMode: 'GRACE', graceMinutes: 0 }, { ...values, timezone: 'UTC' }, { ...values, automaticCancellationEnabled: 'true' }, { ...values, automaticCancellationEnabled: null }]) {
     const denied = await harness(session, { operation: 'activate', values: change, confirmed: true }, undefined, 'payment-policy');
     assert.equal(denied.response.status, 400); assert.equal(denied.calls.length, 0);
   }
+  const enabled = await harness(session, { operation: 'activate', values: { ...values, automaticCancellationEnabled: true }, confirmed: true }, undefined, 'payment-policy');
+  assert.equal(enabled.response.status, 201);
+  assert.equal(JSON.parse(enabled.calls[0][1].body).automaticCancellationEnabled, true);
   const unconfirmed = await harness(session, { operation: 'activate', values }, undefined, 'payment-policy');
   assert.equal(unconfirmed.response.status, 400);
   const valid = await harness(session, { operation: 'activate', values, confirmed: true }, undefined, 'payment-policy');

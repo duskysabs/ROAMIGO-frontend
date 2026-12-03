@@ -13,3 +13,7 @@ This change does not add separate Booking Staff or Accounting Staff roles, combi
 ## Verification
 
 User-run verification passed on December 3, 2026: 8 focused navigation and Staff-access tests, lint, and the production build including TypeScript. Browser verification has not been run for this change. Before release, check Staff and Admin, booking detail deep links, Accounting routes, sidebar scrolling and the mobile drawer at 390px.
+
+## Shared notifications
+
+Notifications has one sidebar entry at `/staff/notifications`, outside the Booking and Accounting groups. Both header shortcuts target this inbox. The previous `/accounting/notifications` URL redirects to it. Category and read-status filters are sent to the backend before pagination. Marking the entire inbox read applies across all categories, including records outside the current filters.

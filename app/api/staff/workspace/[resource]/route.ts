@@ -47,6 +47,11 @@ export async function GET(request: Request, context: { params: Promise<{ resourc
     let path = `staff/workspace/${resource}`;
     if (resource === 'notifications') {
       path = 'notifications';
+      const category = query.get('type'), readStatus = query.get('status');
+      if (category && !['BOOKING','PAYMENT','ASSIGNMENT','CANCELLATION','REFUND','TRIP','SYSTEM'].includes(category)) return NextResponse.json({ message: 'Invalid notification category' }, { status: 400 });
+      if (readStatus && !['read','unread'].includes(readStatus)) return NextResponse.json({ message: 'Invalid read status' }, { status: 400 });
+      if (category) params.set('type', category);
+      if (readStatus) params.set('status', readStatus);
       if (query.get('cursor')) params.set('cursor', query.get('cursor')!);
     } else {
       params.set('page', String(page));
@@ -76,12 +81,12 @@ export async function GET(request: Request, context: { params: Promise<{ resourc
       columns = ['Booking Status', 'Bookings'];
       rows = rawRows.map(value => { const row = record(value); return { id: text(row.status), cells: [label(row.status), String(count(row.bookings))] }; });
     } else {
-      columns = ['Notification', 'Message', 'Received (Manila)', 'Status'];
+      columns = ['Category', 'Notification', 'Message', 'Received (Manila)', 'Status'];
       rows = rawRows.map(value => {
         const row = record(value);
         if (typeof row.isRead !== 'boolean') throw new Error('Invalid read state');
         const href = typeof row.actionUrl === 'string' && /^\/(staff|accounting)(\/|$)/.test(row.actionUrl) && !/[\\\x00-\x20]/.test(row.actionUrl) ? row.actionUrl : undefined;
-        return { id: text(row.id), cells: [text(row.title), text(row.message), date(row.createdAt), row.isRead ? 'Read' : 'Unread'], unread: !row.isRead, href };
+        return { id: text(row.id), cells: [label(row.notificationType), text(row.title), text(row.message), date(row.createdAt), row.isRead ? 'Read' : 'Unread'], unread: !row.isRead, href };
       });
     }
     const result: WorkspacePage = { columns, rows, page, total: resource === 'notifications' ? null : count(resource === 'fleet' ? record(data.meta).total : data.total) };
@@ -92,10 +97,11 @@ export async function GET(request: Request, context: { params: Promise<{ resourc
 
 export async function PATCH(request: Request, context: { params: Promise<{ resource: string }> }) {
   try {
-    if (request.headers.get('origin') !== new URL(request.url).origin) return NextResponse.json({ message: 'Invalid origin' }, { status: 403 });
+    if (request.headers.get('origin') !== new URL(process.env.APP_ORIGIN || request.url).origin) return NextResponse.json({ message: 'Invalid origin' }, { status: 403 });
     if ((await context.params).resource !== 'notifications') return NextResponse.json({ message: 'Not found' }, { status: 404 });
     const headers = await access();
     const body = record(await request.json());
+    if (Object.keys(body).some(key => key !== 'id')) return NextResponse.json({ message: 'Invalid notification command' }, { status: 400 });
     if (body.id !== 'all' && (typeof body.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.id))) return NextResponse.json({ message: 'Invalid notification' }, { status: 400 });
     await backendRequest(body.id === 'all' ? 'notifications/read-all' : `notifications/${body.id}/read`, { method: 'PATCH', headers });
     return NextResponse.json({ saved: true }, { headers: { 'Cache-Control': 'no-store' } });

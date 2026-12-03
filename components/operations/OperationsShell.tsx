@@ -8,7 +8,7 @@ import LogoutButton from "@/components/auth/LogoutButton";
 import StaffIcon from "@/components/staff/StaffIcon";
 import { useMobileNavigation } from "@/components/staff/useMobileNavigation";
 import type { SessionUser } from "@/lib/auth/types";
-import { isOperationsLinkActive, operationsNavigation, type OperationsSection } from "@/lib/operations/navigation";
+import { isOperationsLinkActive, operationsInboxHref, operationsNavigation, type OperationsSection } from "@/lib/operations/navigation";
 
 type Props = {
   user: SessionUser;
@@ -24,7 +24,8 @@ export default function OperationsShell({ user, section, children, feedback, onN
   const { open, setOpen, sidebarRef, mainRef, toggleRef } = useMobileNavigation();
   const groups = operationsNavigation(user.role);
   const currentGroup = groups.find(group => group.id === section);
-  const title = currentGroup?.links.find(link => isOperationsLinkActive(pathname, link.href))?.label ?? "Help & User Guide";
+  const isInbox = pathname === operationsInboxHref;
+  const title = isInbox ? "Notifications" : currentGroup?.links.find(link => isOperationsLinkActive(pathname, link.href))?.label ?? "Help & User Guide";
   const name = user.displayName ?? user.email ?? "Staff";
   const role = user.role === "ADMIN" ? "Admin" : "Staff";
   const base = section === "accounting" ? "/accounting" : "/staff";
@@ -54,6 +55,10 @@ export default function OperationsShell({ user, section, children, feedback, onN
             <StaffIcon name={link.icon} />{link.label}
           </Link>)}</nav>
         </section>)}
+        <section aria-labelledby="operations-shared-heading">
+          <h2 id="operations-shared-heading" className="operations-nav-heading">Workspace</h2>
+          <nav aria-label="Workspace navigation"><Link href={operationsInboxHref} aria-current={isInbox ? "page" : undefined} onClick={closeNavigation}><StaffIcon name="notifications" />Notifications</Link></nav>
+        </section>
         {user.role === "ADMIN" && <section aria-labelledby="operations-administration-heading">
           <h2 id="operations-administration-heading" className="operations-nav-heading">Administration</h2>
           <nav aria-label="Administration navigation"><Link href="/admin" onClick={closeNavigation}><StaffIcon name="dashboard" />Administration</Link></nav>
@@ -66,8 +71,8 @@ export default function OperationsShell({ user, section, children, feedback, onN
     {open ? <button className="staff-backdrop" aria-label="Close navigation" onClick={() => setOpen(false)} /> : null}
     <div ref={mainRef} className="staff-main"><header className="staff-topbar">
       <button ref={toggleRef} className="staff-menu-toggle" aria-label="Toggle operations navigation" aria-expanded={open} aria-controls="operations-navigation" onClick={() => setOpen(!open)}>☰</button>
-      <div className="operations-page-context"><small>{currentGroup?.label}</small><strong>{title}</strong></div>
-      <div className="staff-topbar-actions"><Link className="staff-notification-link" href={`${base}/notifications`} aria-label={`View ${section} notifications`}><StaffIcon name="notifications" /></Link>
+      <div className="operations-page-context"><small>{isInbox ? "Operations" : currentGroup?.label}</small><strong>{title}</strong></div>
+      <div className="staff-topbar-actions"><Link className="staff-notification-link" href={operationsInboxHref} aria-label="View notifications"><StaffIcon name="notifications" /></Link>
         <div className="staff-user"><span className="staff-avatar">{name.slice(0, 2).toUpperCase()}</span><span><strong title={name}>{name}</strong><small>{role} · Operations</small></span></div>
       </div>
     </header><main id="staff-content" tabIndex={-1} className="staff-content">{children}</main></div>

@@ -32,7 +32,7 @@ jobs:
         run: npm ci
 
       - name: Turnaround boundary tests
-        run: node --test tests/turnaround-access.test.mjs tests/turnaround-proxy.test.mjs tests/booking-timezone.test.mjs
+        run: node --test tests/turnaround-access.test.mjs tests/turnaround-proxy.test.mjs tests/booking-timezone.test.mjs tests/operations-navigation.test.mjs tests/notifications-workspace.test.mjs
 
       - name: Lint
         run: npm run lint

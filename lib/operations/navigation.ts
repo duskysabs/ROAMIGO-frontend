@@ -13,7 +13,6 @@ const groups: OperationsGroup[] = [
     { href: "/staff/turnarounds", label: "Post-trip checks", icon: "fleet" },
     { href: "/staff/customers", label: "Customer Records", icon: "customers" },
     { href: "/staff/reports", label: "Booking Reports", icon: "reports" },
-    { href: "/staff/notifications", label: "Notifications", icon: "notifications" },
   ] },
   { id: "accounting", label: "Accounting", links: [
     { href: "/accounting", label: "Overview", icon: "dashboard" },
@@ -24,7 +23,6 @@ const groups: OperationsGroup[] = [
     { href: "/accounting/refunds", label: "Refunds", icon: "payments" },
     { href: "/accounting/customers", label: "Customer Accounts", icon: "customers" },
     { href: "/accounting/reports", label: "Accounting Reports", icon: "reports" },
-    { href: "/accounting/notifications", label: "Notifications", icon: "notifications" },
   ] },
 ];
 
@@ -36,3 +34,5 @@ export function isOperationsLinkActive(pathname: string, href: string): boolean 
   if (href === "/staff" || href === "/accounting") return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
+
+export const operationsInboxHref = "/staff/notifications";

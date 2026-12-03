@@ -20,7 +20,7 @@ type Props = {
 
 export default function OperationsShell({ user, section, children, feedback, onNavigate }: Props) {
   const pathname = usePathname();
-  const [expanded, setExpanded] = useState<Record<OperationsSection, boolean>>({ booking: section === "booking", accounting: section === "accounting" });
+  const [expanded, setExpanded] = useState<Record<OperationsSection, boolean>>({ administration: section === "administration", booking: section === "booking", accounting: section === "accounting" });
   const { open, setOpen, sidebarRef, mainRef, toggleRef } = useMobileNavigation();
   const groups = operationsNavigation(user.role);
   const currentGroup = groups.find(group => group.id === section);
@@ -29,13 +29,14 @@ export default function OperationsShell({ user, section, children, feedback, onN
   const name = user.displayName ?? user.email ?? "Staff";
   const role = user.role === "ADMIN" ? "Admin" : "Staff";
   const base = section === "accounting" ? "/accounting" : "/staff";
+  const contentId = section === "administration" ? "admin-content" : "staff-content";
   function closeNavigation() {
     setOpen(false);
     onNavigate?.();
   }
 
-  return <div className={`staff-portal operations-portal ${section === "accounting" ? "accounting-portal" : "booking-portal"}`}>
-    <a className="staff-skip" href="#staff-content">Skip to content</a>
+  return <div className={`staff-portal operations-portal ${section === "administration" ? "admin-portal" : section === "accounting" ? "accounting-portal" : "booking-portal"}`}>
+    <a className="staff-skip" href={`#${contentId}`}>Skip to content</a>
     <aside ref={sidebarRef} id="operations-navigation" className={`staff-sidebar ${open ? "is-open" : ""}`}>
       <button className="staff-nav-close" aria-label="Close operations navigation" onClick={() => setOpen(false)}>×</button>
       <Link href="/staff" className="staff-brand" onClick={closeNavigation}>
@@ -59,10 +60,6 @@ export default function OperationsShell({ user, section, children, feedback, onN
           <h2 id="operations-shared-heading" className="operations-nav-heading">Workspace</h2>
           <nav aria-label="Workspace navigation"><Link href={operationsInboxHref} aria-current={isInbox ? "page" : undefined} onClick={closeNavigation}><StaffIcon name="notifications" />Notifications</Link></nav>
         </section>
-        {user.role === "ADMIN" && <section aria-labelledby="operations-administration-heading">
-          <h2 id="operations-administration-heading" className="operations-nav-heading">Administration</h2>
-          <nav aria-label="Administration navigation"><Link href="/admin" onClick={closeNavigation}><StaffIcon name="dashboard" />Administration</Link></nav>
-        </section>}
       </div>
       <div className="staff-sidebar-foot"><Link href="/staff/profile" onClick={closeNavigation}>My profile</Link><Link href={`${base}/help`} onClick={closeNavigation}><StaffIcon name="help" />Help & User Guide</Link>
         <div className="staff-signout"><StaffIcon name="logout" /><LogoutButton /></div>
@@ -75,7 +72,7 @@ export default function OperationsShell({ user, section, children, feedback, onN
       <div className="staff-topbar-actions"><Link className="staff-notification-link" href={operationsInboxHref} aria-label="View notifications"><StaffIcon name="notifications" /></Link>
         <div className="staff-user"><span className="staff-avatar">{name.slice(0, 2).toUpperCase()}</span><span><strong title={name}>{name}</strong><small>{role} · Operations</small></span></div>
       </div>
-    </header><main id="staff-content" tabIndex={-1} className="staff-content">{children}</main></div>
+    </header><main id={contentId} tabIndex={-1} className={`staff-content${section === "administration" ? " space-y-5" : ""}`}>{children}</main></div>
     {feedback}
   </div>;
 }

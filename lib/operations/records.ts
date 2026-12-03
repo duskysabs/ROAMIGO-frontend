@@ -58,3 +58,15 @@ export function bookingActivityGroups(rows: OperationsRecord[]) {
   if (other.length) result.push({ title: 'Other recorded activity', sections: [], empty: '', rows: other });
   return result;
 }
+
+
+export function recordsPageNumber(value: string | null): number {
+  const page=Number(value);
+  return Number.isSafeInteger(page)&&page>=1&&page<=100000?page:1;
+}
+
+export function recordsReturnPath(value: unknown): string {
+  if(typeof value!=='string'||value.length>1500||!value.startsWith('/')||value.startsWith('//')||/[\\\u0000-\u001f]/.test(value))return '/staff/bookings';
+  const parsed=new URL(value,'https://records.invalid');
+  return parsed.origin==='https://records.invalid'&&['/staff/bookings','/accounting/payments','/accounting/refunds','/staff/reports'].includes(parsed.pathname)&&!parsed.hash?parsed.pathname+parsed.search:'/staff/bookings';
+}

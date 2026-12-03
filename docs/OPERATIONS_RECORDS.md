@@ -74,3 +74,12 @@ After the user restarted the backend and Driver production processes, the final 
 Booking details group the existing server records into payments/refunds, dispatch/Driver reports and turnaround. Unknown activity is retained separately. A next-step panel explains the recorded booking state and links only to existing review, manual-payment or allocation workflows. Completion never implies resource release, and closure never implies a refund. Refresh clears stale actions while loading; errors provide a retry and distinguish expired sessions, denied access and missing bookings.
 
 Reuses StaffUI Panel, Modal, Empty and the existing Button, Alert and record fields. No backend contract or permissions change. Focused guidance/grouping regression cases were added. Local checks were not run by request; CI and deployed verification are required.
+
+
+## Payment clarity and filter navigation
+
+Pending payments lists recorded pending transactions across channels. Manual receipt review remains its own workflow, and payment history includes resolved outcomes rather than implying every row succeeded. Unpaid bookings without payment records remain in customer balances. Tables expose recorded channel, method and paid time; booking lists include the server-provided deadline status.
+
+Record search, page, payment status, reporting month and calendar/list display are URL-backed through Next's native history integration. Opening the full booking page carries an allowlisted return destination so Back to records restores the originating filters. Return URLs cannot leave the known record routes. Detail buttons have distinct accessible names and mobile controls have 44px targets. Empty/error states distinguish missing payment evidence and offer retry.
+
+Local checks not run by request. CI and deployed verification remain required.

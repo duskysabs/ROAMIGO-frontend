@@ -312,3 +312,5 @@
 .operations-booking-activity { scroll-margin-top: 90px; min-width: 0; }
 .operations-booking-entry + .operations-booking-entry { border-top: 1px solid var(--border); }
 .operations-booking-entry h3 { padding: 20px 20px 0; font-size: 13px; font-weight: 650; }
+
+@media(max-width:760px){.operations-records button,.operations-records .operations-detail-actions a { min-height: 44px; }}

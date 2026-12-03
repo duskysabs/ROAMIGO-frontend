@@ -11,7 +11,7 @@ function json(body: unknown, status: number) {
 }
 
 export async function postCustomerBooking(request: Request, path: keyof typeof fields) {
-  if (request.headers.get("origin") !== new URL(request.url).origin) {
+  if (request.headers.get("origin") !== new URL(process.env.APP_ORIGIN || request.url).origin) {
     return json({ message: "The request origin is not allowed." }, 403);
   }
   try {

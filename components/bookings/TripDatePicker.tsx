@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createPortal } from "react-dom";
+import { calendarPlacement } from "@/lib/bookings/calendar";
 
 type TripDatePickerProps = {
   id: string;
@@ -14,6 +16,8 @@ type TripDatePickerProps = {
   disabled?: boolean;
   describedBy?: string;
   invalid?: boolean;
+  shortcut?: "today" | "earliest";
+  minimumDateMessage?: string;
   onChange: (value: string) => void;
 };
 
@@ -54,6 +58,8 @@ export default function TripDatePicker({
   disabled = false,
   describedBy,
   invalid,
+  shortcut = "today",
+  minimumDateMessage,
   onChange,
 }: TripDatePickerProps) {
   const today = useMemo(() => {
@@ -69,25 +75,77 @@ export default function TripDatePicker({
     startOfMonth(selectedDate ?? parseDate(initialMonth ?? "") ?? minimumDate),
   );
   const container = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef<string | null>(null);
   const yearMenu = useRef<HTMLDivElement>(null);
   const selectedYearButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     function closeOnOutsideClick(event: PointerEvent) {
-      if (!container.current?.contains(event.target as Node)) setOpen(false);
+      if (!container.current?.contains(event.target as Node) && !popup.current?.contains(event.target as Node)) setOpen(false);
     }
 
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape" && popup.current) { setOpen(false); trigger.current?.focus(); }
+    }
+
+    function closeOnFocusOutside(event: FocusEvent) {
+      if (!container.current?.contains(event.target as Node) && !popup.current?.contains(event.target as Node)) setOpen(false);
     }
 
     document.addEventListener("pointerdown", closeOnOutsideClick);
     document.addEventListener("keydown", closeOnEscape);
+    document.addEventListener("focusin", closeOnFocusOutside);
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
+      document.removeEventListener("focusin", closeOnFocusOutside);
     };
   }, []);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    function position() {
+      if (!trigger.current || !popup.current) return;
+      const viewport = window.visualViewport;
+      const placement = calendarPlacement(trigger.current.getBoundingClientRect(), popup.current.scrollHeight, {
+        width: viewport?.width ?? window.innerWidth, height: viewport?.height ?? window.innerHeight,
+        left: viewport?.offsetLeft ?? 0, top: viewport?.offsetTop ?? 0,
+      });
+      Object.assign(popup.current.style, {
+        left: `${placement.left}px`, top: `${placement.top}px`, width: `${placement.width}px`, maxHeight: `${placement.maxHeight}px`,
+      });
+    }
+    position();
+    const observer = new ResizeObserver(position);
+    if (popup.current) observer.observe(popup.current);
+    const disabledObserver = new MutationObserver(() => {
+      if (trigger.current?.matches(":disabled")) setOpen(false);
+    });
+    const form = trigger.current?.closest("form");
+    if (form) disabledObserver.observe(form, { attributes: true, subtree: true, attributeFilter: ["disabled"] });
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    window.visualViewport?.addEventListener("resize", position);
+    window.visualViewport?.addEventListener("scroll", position);
+    return () => {
+      observer.disconnect();
+      disabledObserver.disconnect();
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+      window.visualViewport?.removeEventListener("resize", position);
+      window.visualViewport?.removeEventListener("scroll", position);
+    };
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const requested = pendingFocus.current;
+    const target = requested ? popup.current?.querySelector<HTMLButtonElement>(`[data-date="${requested}"]:not(:disabled)`) : null;
+    (target ?? popup.current?.querySelector<HTMLButtonElement>('[data-selected="true"]:not(:disabled)') ?? popup.current?.querySelector<HTMLButtonElement>('[data-date]:not(:disabled)'))?.focus({ preventScroll: true });
+    pendingFocus.current = null;
+  }, [open, visibleMonth]);
 
   useEffect(() => {
     if (
@@ -115,7 +173,7 @@ export default function TripDatePicker({
     ? nextMonth > startOfMonth(maximumDate)
     : false;
   const firstYear = minimumDate.getFullYear();
-  const lastYear = maximumDate?.getFullYear() ?? today.getFullYear() + 10;
+  const lastYear = maximumDate?.getFullYear() ?? Math.max(today.getFullYear(), minimumDate.getFullYear()) + 10;
   const availableYears = Array.from(
     { length: Math.max(0, lastYear - firstYear + 1) },
     (_, index) => lastYear - index,
@@ -127,9 +185,29 @@ export default function TripDatePicker({
   );
 
   function selectDate(date: Date) {
+    if (trigger.current?.matches(":disabled")) return;
+    if (date < minimumDate || (maximumDate && date > maximumDate)) return;
     onChange(toDateValue(date));
     setHeaderMenu(null);
     setOpen(false);
+    trigger.current?.focus();
+  }
+
+  function navigateDate(event: ReactKeyboardEvent<HTMLButtonElement>, date: Date) {
+    const next = new Date(date);
+    switch (event.key) {
+      case "ArrowLeft": next.setDate(next.getDate() - 1); break;
+      case "ArrowRight": next.setDate(next.getDate() + 1); break;
+      case "ArrowUp": next.setDate(next.getDate() - 7); break;
+      case "ArrowDown": next.setDate(next.getDate() + 7); break;
+      case "Home": next.setDate(next.getDate() - next.getDay()); break;
+      case "End": next.setDate(next.getDate() + 6 - next.getDay()); break;
+      default: return;
+    }
+    event.preventDefault();
+    const target = next < minimumDate ? minimumDate : maximumDate && next > maximumDate ? maximumDate : next;
+    pendingFocus.current = toDateValue(target);
+    setVisibleMonth(startOfMonth(target));
   }
 
   function selectMonth(month: number) {
@@ -157,16 +235,20 @@ export default function TripDatePicker({
         <label id={`${id}-label`} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Date</label>
       )}
       <button
+        ref={trigger}
         id={id}
         type="button"
-        aria-labelledby={showLabel ? `${id}-label ${id}` : undefined}
-        aria-label={showLabel ? undefined : label}
+        aria-label={`${label}: ${value ? formatDate(value) : "Select date"}`}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls={open ? `${id}-calendar` : undefined}
         aria-describedby={[describedBy, invalid ? `${id}-invalid` : undefined].filter(Boolean).join(" ") || undefined}
         disabled={disabled}
         onClick={() => {
           setHeaderMenu(null);
+          const preferred = selectedDate ?? parseDate(initialMonth ?? "") ?? (shortcut === "earliest" ? minimumDate : today);
+          const target = preferred < minimumDate ? minimumDate : maximumDate && preferred > maximumDate ? maximumDate : preferred;
+          setVisibleMonth(startOfMonth(target));
           setOpen((current) => !current);
         }}
         className={`${showLabel ? "mt-2" : ""} flex min-h-12 w-full items-center justify-between rounded-xl border border-border bg-background px-4 text-left text-base outline-none transition-colors hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-surface-warm disabled:opacity-70 sm:text-sm`}
@@ -179,8 +261,9 @@ export default function TripDatePicker({
       {invalid && (
         <span id={`${id}-invalid`} className="sr-only">Invalid date selection.</span>
       )}
-      {open && (
-        <div role="dialog" aria-label={`${label} calendar`} className="absolute left-0 z-30 mt-2 w-[19rem] rounded-xl border border-border bg-background p-4 shadow-xl">
+      {open && createPortal(
+        <div ref={popup} id={`${id}-calendar`} role="dialog" aria-labelledby={`${id}-calendar-title`} className="fixed z-50 w-80 overflow-y-auto overscroll-contain rounded-xl border border-border bg-background p-4 shadow-xl">
+          <p id={`${id}-calendar-title`} className="mb-3 text-sm font-semibold text-foreground">Choose {label.toLowerCase()}{label.toLowerCase().includes("date") ? "" : " date"}</p>
           <div className="flex items-center justify-between">
             <button type="button" aria-label="Previous month" disabled={previousDisabled}
               onClick={() => setVisibleMonth(previousMonth)}
@@ -203,7 +286,6 @@ export default function TripDatePicker({
                   </button>
                   {headerMenu === "month" && (
                     <div
-                      ref={yearMenu}
                       role="menu"
                       className="absolute left-1/2 top-11 z-40 grid w-52 -translate-x-1/2 grid-cols-3 gap-1 rounded-xl border border-border bg-background p-2 shadow-xl"
                     >
@@ -246,6 +328,7 @@ export default function TripDatePicker({
                   </button>
                   {headerMenu === "year" && (
                     <div
+                      ref={yearMenu}
                       role="menu"
                       className="absolute left-1/2 top-11 z-40 grid max-h-52 w-52 -translate-x-1/2 grid-cols-3 gap-1 overflow-y-auto rounded-xl border border-border bg-background p-2 shadow-xl"
                     >
@@ -284,22 +367,26 @@ export default function TripDatePicker({
               if (!date) return <span key={`empty-${index}`} />;
               const dateValue = toDateValue(date);
               const isSelected = dateValue === value;
-              const isToday = dateValue === toDateValue(today);
               const isDisabled = date < minimumDate || Boolean(maximumDate && date > maximumDate);
               return (
                 <button key={dateValue} type="button" disabled={isDisabled} onClick={() => selectDate(date)}
+                  data-date={dateValue} data-selected={isSelected}
+                  aria-label={new Intl.DateTimeFormat(undefined, { dateStyle: "full" }).format(date)}
+                  aria-current={dateValue === toDateValue(today) ? "date" : undefined}
                   aria-pressed={isSelected}
-                  className={`flex h-9 w-9 items-center justify-center rounded-full text-sm transition-colors ${isSelected ? "bg-primary font-semibold text-primary-foreground" : isToday ? "border border-primary font-semibold text-primary" : "hover:bg-surface-warm"} disabled:cursor-not-allowed disabled:text-border disabled:hover:bg-transparent`}>
+                  onKeyDown={event => navigateDate(event, date)}
+                  className={`flex aspect-square w-full items-center justify-center rounded-full text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${isSelected && !isDisabled ? "bg-primary font-semibold text-primary-foreground" : "hover:bg-surface-warm"} disabled:cursor-not-allowed disabled:text-muted-foreground/45 disabled:hover:bg-transparent`}>
                   {date.getDate()}
                 </button>
               );
             })}
           </div>
+          {minimumDateMessage && <p className="mt-3 text-xs leading-5 text-muted-foreground">{minimumDateMessage}</p>}
           <div className="mt-3 flex justify-between border-t border-border pt-3 text-sm">
-            <button type="button" onClick={() => onChange("")} className="font-medium text-muted-foreground hover:text-primary">Clear</button>
-            <button type="button" disabled={today < minimumDate || Boolean(maximumDate && today > maximumDate)} onClick={() => selectDate(today)} className="font-semibold text-primary hover:text-primary-hover disabled:text-border">Today</button>
+            <button type="button" disabled={!value} onClick={() => { onChange(""); setOpen(false); trigger.current?.focus(); }} className="min-h-9 rounded-lg px-2 font-medium text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40">Clear</button>
+            <button type="button" disabled={shortcut === "earliest" ? Boolean(maximumDate && minimumDate > maximumDate) : today < minimumDate || Boolean(maximumDate && today > maximumDate)} onClick={() => selectDate(shortcut === "earliest" ? minimumDate : today)} className="min-h-9 rounded-lg px-2 font-semibold text-primary hover:bg-surface-warm focus-visible:outline-2 focus-visible:outline-primary disabled:text-border">{shortcut === "earliest" ? "Earliest date" : "Today"}</button>
           </div>
-        </div>
+        </div>, document.body,
       )}
     </div>
   );

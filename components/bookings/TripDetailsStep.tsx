@@ -2,6 +2,7 @@ import TripDateTimeRow from "./TripDateTimeRow";
 import PassengerCounter from "./PassengerCounter";
 import type { CustomTripDraft, TripErrors, VehicleTypeOption } from "@/lib/bookings/types";
 import { earliestBookingDateValue } from "@/lib/bookings/schedule";
+import { returnScheduleError } from "@/lib/bookings/calendar";
 
 const vehicleCategories = ["SEDAN", "SUV", "VAN", "MINIBUS"] as const;
 
@@ -22,17 +23,18 @@ function vehicleCategoryLabel(value: string) {
   return value;
 }
 
-export default function TripDetailsStep({ draft, errors, vehicleTypes, onChange }: {
+export default function TripDetailsStep({ draft, errors, vehicleTypes, onChange, minimumDepartureDate }: {
   draft: CustomTripDraft;
   errors: TripErrors;
   vehicleTypes: readonly VehicleTypeOption[];
   onChange: (draft: CustomTripDraft) => void;
+  minimumDepartureDate?: string;
 }) {
-  const minimumBookingDate = earliestBookingDateValue();
+  const minimumBookingDate = minimumDepartureDate ?? earliestBookingDateValue();
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <TripDateTimeRow
           id="startDatetime"
           label="Departure"
@@ -45,8 +47,8 @@ export default function TripDetailsStep({ draft, errors, vehicleTypes, onChange 
           id="endDatetime"
           label="Return"
           value={draft.endDatetime}
-          minDate={draft.startDatetime.split("T")[0] || minimumBookingDate}
-          error={errors.endDatetime}
+          minDate={draft.startDatetime.split("T")[0] > minimumBookingDate ? draft.startDatetime.split("T")[0] : minimumBookingDate}
+          error={returnScheduleError(draft.startDatetime, draft.endDatetime) ?? errors.endDatetime}
           onChange={(endDatetime) => onChange({ ...draft, endDatetime })}
         />
       </div>
@@ -156,7 +158,7 @@ export default function TripDetailsStep({ draft, errors, vehicleTypes, onChange 
             )}
         </fieldset>
       </div>
-      <p className="text-sm text-muted-foreground">Bookings can start today and remain subject to availability and confirmation. Times use your device&apos;s local time zone.</p>
+      <p className="text-sm text-muted-foreground">Bookings remain subject to availability and confirmation.{!minimumDepartureDate && " Times use your device's local time zone."}</p>
     </div>
   );
 }

@@ -166,6 +166,7 @@ test('customer booking commands enforce origin, role and allowed fields before f
   `);
   const { postCustomerBooking } = await import(await sourceModule('../lib/bookings/customer-command.ts', {
     '@/lib/api/backend': dependencies, '@/lib/auth/session': dependencies,
+    './advance-policy': await sourceModule('../lib/bookings/advance-policy.ts'),
   }));
   const { state } = await import(dependencies);
   const origin = 'https://roamigo.example';

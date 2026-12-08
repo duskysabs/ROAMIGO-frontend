@@ -1,5 +1,6 @@
 import { backendRequest, BackendRequestError } from "@/lib/api/backend";
 import { clearAccessToken, getAccessToken, getSessionState } from "@/lib/auth/session";
+import { parseAdvancePolicy } from "./advance-policy";
 
 const fields = {
   "bookings/quote": ["bookingType", "tourPackageId", "vehicleTypeId", "startDatetime", "endDatetime", "passengerCount", "notes", "routePlaceIds", "stops"],
@@ -34,6 +35,16 @@ export async function postCustomerBooking(request: Request, path: keyof typeof f
     });
     return json(result, 201);
   } catch (error) {
+    if (error instanceof BackendRequestError && error.body && typeof error.body === "object") {
+      const result = error.body as Record<string, unknown>;
+      const policy = parseAdvancePolicy(result.policy);
+      if (error.status === 400 && result.code === "BOOKING_ADVANCE_NOTICE_REQUIRED" && policy) {
+        return json({ code: result.code, message: result.message, policy }, 400);
+      }
+      if (error.status === 503 && result.code === "BOOKING_ADVANCE_POLICY_UNAVAILABLE") {
+        return json({ code: result.code, message: "Booking notice settings are unavailable. Please try again." }, 503);
+      }
+    }
     if (!(error instanceof BackendRequestError) || error.status >= 500) {
       return json({ message: "The booking service is temporarily unavailable." }, 503);
     }

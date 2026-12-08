@@ -15,6 +15,22 @@ test("only ADMIN has administrator access", () => {
   assert.equal(isAdministrator("ADMIN"), true);
   for (const role of ["STAFF", "CUSTOMER", "DRIVER", null, undefined, "admin"]) assert.equal(isAdministrator(role), false);
 });
+
+test('booking notice writes require Admin, a valid positive integer and a current version', async () => {
+  const session = { status: 'authenticated', user: { role: 'ADMIN' } };
+  for (const values of [{ minimumAdvanceDays: 0, expectedVersion: 1 }, { minimumAdvanceDays: -1, expectedVersion: 1 }, { minimumAdvanceDays: 1.5, expectedVersion: 1 }, { minimumAdvanceDays: '3', expectedVersion: 1 }, { minimumAdvanceDays: 3 }, { expectedVersion: 1 }]) {
+    const result = await harness(session, { operation: 'update', values }, undefined, 'booking-policy');
+    assert.equal(result.response.status, 400); assert.equal(result.calls.length, 0);
+  }
+  const valid = await harness(session, { operation: 'update', values: { minimumAdvanceDays: 3, expectedVersion: 1 } }, undefined, 'booking-policy');
+  assert.equal(valid.response.status, 200);
+  assert.equal(valid.calls[0][0], 'admin/booking-advance-policy');
+  assert.equal(valid.calls[0][1].method, 'PATCH');
+  for (const role of ['STAFF', 'CUSTOMER', 'DRIVER']) {
+    const result = await harness({ status: 'authenticated', user: { role } }, { operation: 'update', values: { minimumAdvanceDays: 3, expectedVersion: 1 } }, undefined, 'booking-policy');
+    assert.equal(result.response.status, 403); assert.equal(result.calls.length, 0);
+  }
+});
 test("only known sections and relative backend paths are configured", () => {
   for (const name of ["constructor", "__proto__", "unknown", "../staff", "https://example.test"]) assert.equal(isAdminResource(name), false);
   for (const definition of Object.values(adminResources)) {

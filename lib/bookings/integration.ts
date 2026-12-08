@@ -1,4 +1,5 @@
 import type { CustomTripDraft, TripLocation } from "./types";
+import { manilaDateTime } from "./advance-policy";
 
 export type RoutePreview = {
   totalDistanceKm: string;
@@ -64,12 +65,12 @@ export function tripPlaceIds(draft: CustomTripDraft): string[] {
   return [draft.pickup, ...draft.additionalStops, draft.dropoff].map((stop) => stop.location?.placeId ?? "");
 }
 
-export function buildTripRequest(draft: CustomTripDraft) {
+export function buildTripRequest(draft: CustomTripDraft, useManilaTime = false) {
   return {
     bookingType: "CUSTOM_TRIP",
     vehicleTypeId: draft.vehicleTypeId,
-    startDatetime: new Date(draft.startDatetime).toISOString(),
-    endDatetime: new Date(draft.endDatetime).toISOString(),
+    startDatetime: (useManilaTime ? manilaDateTime(draft.startDatetime) : new Date(draft.startDatetime)).toISOString(),
+    endDatetime: (useManilaTime ? manilaDateTime(draft.endDatetime) : new Date(draft.endDatetime)).toISOString(),
     passengerCount: draft.passengerCount,
     routePlaceIds: tripPlaceIds(draft),
     notes: bookingNotes(draft),
@@ -77,7 +78,7 @@ export function buildTripRequest(draft: CustomTripDraft) {
 }
 
 export class TripRequestError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly body?: unknown) {
     super(message);
   }
 }
@@ -91,7 +92,7 @@ export async function tripRequest(path: string, init: RequestInit = {}): Promise
     const message = response.status === 429
       ? "Too many requests. Wait a minute before trying again."
       : record(body) && typeof body.message === "string" ? body.message : "The service is unavailable. Please try again.";
-    throw new TripRequestError(message, response.status);
+    throw new TripRequestError(message, response.status, body);
   }
   return body;
 }

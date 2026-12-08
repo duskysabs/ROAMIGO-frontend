@@ -51,10 +51,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ res
     if (!action || (action.record && (typeof body.id !== "string" || !uuid.test(body.id)))) return json({ message: "Invalid operation or record ID." }, 400);
     if (action.confirmation && body.confirmed !== true) return json({ message: "Confirm this change before submitting." }, 400);
     const policyActivation = resource === 'payment-policy' && action.id === 'activate';
+    const noticeUpdate = resource === "booking-policy" && action.id === "update";
+    if (noticeUpdate && (typeof values.minimumAdvanceDays !== "number" || !Number.isInteger(values.minimumAdvanceDays) || values.minimumAdvanceDays < 1 || values.minimumAdvanceDays > 3650 || typeof values.expectedVersion !== "number" || !Number.isSafeInteger(values.expectedVersion) || values.expectedVersion < 1 || values.expectedVersion > 2147483646)) return json({ message: "Enter a whole number from 1 to 3,650 and reload the current policy before saving." }, 400);
     if (policyActivation && !validPolicyValues(values)) return json({ message: 'Review the payment policy settings and current version.' }, 400);
     const pricingSwitch = resource === "pricing" && action.id === "switch";
     if (pricingSwitch && (!Array.isArray(values.expectedActiveIds) || values.expectedActiveIds.length > 100 || values.expectedActiveIds.some(id => typeof id !== "string" || !uuid.test(id)) || new Set(values.expectedActiveIds).size !== values.expectedActiveIds.length)) return json({ message: "Refresh pricing and review the configurations being replaced." }, 400);
-    const allowed = new Set([...action.fields.map(field => field.name), ...(action.stops ? ["stops"] : []), ...(pricingSwitch ? ["expectedActiveIds"] : []), ...(policyActivation ? ["expectedActiveId"] : [])]);
+    const allowed = new Set([...action.fields.map(field => field.name), ...(action.stops ? ["stops"] : []), ...(pricingSwitch ? ["expectedActiveIds"] : []), ...(policyActivation ? ["expectedActiveId"] : []), ...(noticeUpdate ? ["expectedVersion"] : [])]);
     if (Object.keys(values).some(key => !allowed.has(key))) return json({ message: "Unexpected form field." }, 400);
     if (action.stops && (!Array.isArray(values.stops) || values.stops.length < 2 || values.stops.length > 30 || values.stops.some(stop => !isRecord(stop) || Object.keys(stop).some(key => ![...stopFields.map(field => field.name), "stopType"].includes(key))))) return json({ message: "Use a route with 2 to 30 valid stops." }, 400);
     const path = action.path.replace(":id", encodeURIComponent(typeof body.id === "string" ? body.id : ""));

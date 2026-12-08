@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import OperationsUIShowcase from "@/components/operations/OperationsUIShowcase";
 import LocationFieldShowcase from "@/components/bookings/LocationFieldShowcase";
+import BookingAdvanceNoticeShowcase from "@/components/bookings/BookingAdvanceNoticeShowcase";
+import BookingCalendarShowcase from "@/components/bookings/BookingCalendarShowcase";
 import {
   Alert,
   Button,
@@ -137,6 +139,13 @@ export default function ComponentShowcasePage() {
               Check the highlighted fields and try again.
             </Alert>
           </div>
+        </ShowcaseSection>
+
+        <ShowcaseSection title="Booking notice" description="Customer-friendly advance notice, a readable earliest departure date, and recoverable loading and unavailable states.">
+          <BookingAdvanceNoticeShowcase />
+        </ShowcaseSection>
+        <ShowcaseSection title="Booking calendars" description="Departure and return dates, minimum-date shortcuts, keyboard navigation and a birth-date picker with month and year selection.">
+          <BookingCalendarShowcase />
         </ShowcaseSection>
 
         <ShowcaseSection

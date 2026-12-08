@@ -13,6 +13,8 @@ import TripDetailsStep from "./TripDetailsStep";
 import TripRouteStep from "./TripRouteStep";
 import TripReviewStep from "./TripReviewStep";
 import TripQuoteSummary from "./TripQuoteSummary";
+import BookingAdvanceNotice from "./BookingAdvanceNotice";
+import { useBookingAdvancePolicy } from "./useBookingAdvancePolicy";
 
 const steps = [
   { id: "details", label: "Trip Details", description: "Choose your schedule and group size." },
@@ -22,6 +24,7 @@ const steps = [
 
 export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicleTypes?: readonly VehicleTypeOption[]; operator?: OperatorBookingContext }) {
   const router = useRouter();
+  const notice = useBookingAdvancePolicy(!operator);
   const [step, setStep] = useState<TripStep>("details");
   const [draft, setDraft] = useState<CustomTripDraft>(createEmptyTripDraft);
   const [errors, setErrors] = useState<TripErrors>({});
@@ -65,6 +68,9 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
   function finishRequest() { inFlight.current = false; setBusy(false); }
 
   function reportError(error: unknown) {
+    if (error instanceof TripRequestError && notice.acceptError(error.body)) {
+      setQuote(null); command.current = null; setUncertain(false); setStep("details");
+    }
     if (error instanceof TripRequestError && error.status === 401) {
       setNeedsLogin(true);
       setRequestError("Log in to continue with your booking.");
@@ -77,8 +83,8 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
 
   async function handleContinue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current || step === "review") return;
-    const detailErrors = validateTripDetails(draft, vehicleTypes);
+    if (inFlight.current || step === "review" || notice.blocked) return;
+    const detailErrors = validateTripDetails(draft, vehicleTypes, Date.now(), notice.policy ?? undefined);
     if (step === "details" || Object.keys(detailErrors).length) {
       setErrors(detailErrors);
       if (Object.keys(detailErrors).length) { setStep("details"); return; }
@@ -99,8 +105,8 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
   }
 
   async function requestQuote() {
-    if (uncertain) return;
-    const detailErrors = validateTripDetails(draft, vehicleTypes);
+    if (uncertain || notice.blocked) return;
+    const detailErrors = validateTripDetails(draft, vehicleTypes, Date.now(), notice.policy ?? undefined);
     const routeErrors = validateTripRoute(draft);
     if (Object.keys(detailErrors).length || Object.keys(routeErrors).length) {
       setErrors({ ...detailErrors, ...routeErrors });
@@ -111,9 +117,15 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
     if (!beginRequest()) return;
     setQuote(null); command.current = null;
     try {
+      if (!operator) {
+        const current = await notice.refresh();
+        if (!current) return;
+        const latestErrors = validateTripDetails(draft, vehicleTypes, Date.now(), current);
+        if (Object.keys(latestErrors).length) { setErrors(latestErrors); setStep("details"); return; }
+      }
       const body = await tripRequest(operator ? "/api/staff/face-to-face/quote" : "/api/bookings/quote", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...buildTripRequest(draft), ...(operator ?? {}) }),
+        body: JSON.stringify({ ...buildTripRequest(draft, !operator), ...(operator ?? {}) }),
       });
       if (!isTripQuote(body)) throw new Error("The quotation could not be read. Please request a new quote.");
       setQuote(body);
@@ -185,21 +197,22 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
           </li>
         ))}
       </ol>
-      <form noValidate onSubmit={handleContinue} className="rounded-3xl border border-primary/15 bg-background p-6 sm:p-8">
+      <form noValidate onSubmit={handleContinue} className="rounded-2xl border border-border bg-background p-5 sm:p-8">
           <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">{currentStep.label}</h2>
-          <p className="mt-2 mb-7 text-muted-foreground">{currentStep.description}</p>
+          <p className="mt-2 mb-5 text-sm leading-6 text-muted-foreground">{currentStep.description}</p>
+          {!operator && <BookingAdvanceNotice policy={notice.policy} loading={notice.loading} error={notice.error} onRetry={() => { void notice.refresh(); }} />}
           {Object.keys(errors).length > 0 && (
             <div ref={errorSummary} tabIndex={-1} role="alert" className="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 focus:outline-2 focus:outline-red-800">
               Please correct the marked fields before continuing.
             </div>
           )}
-          <fieldset disabled={busy} className="min-w-0">
+          <fieldset disabled={busy || notice.blocked} className="min-w-0">
             <legend className="sr-only">{currentStep.label}</legend>
-            {step === "details" && <TripDetailsStep draft={draft} errors={errors} vehicleTypes={vehicleTypes} onChange={setDraft} />}
+            {step === "details" && <TripDetailsStep draft={draft} errors={errors} vehicleTypes={vehicleTypes} onChange={setDraft} minimumDepartureDate={notice.policy?.earliestDepartureDate} />}
             {step === "route" && <TripRouteStep draft={draft} errors={errors} onChange={setDraft} />}
-            {step === "review" && <TripReviewStep draft={draft} vehicleTypes={vehicleTypes} onEdit={changeStep} disabled={busy || uncertain} />}
+            {step === "review" && <TripReviewStep draft={draft} vehicleTypes={vehicleTypes} onEdit={changeStep} disabled={busy || uncertain} useManilaTime={!operator} />}
           </fieldset>
-          {step === "review" && route && <TripQuoteSummary operatorMode={Boolean(operator)} route={route} quote={quote} busy={busy} uncertain={uncertain} onQuote={requestQuote} onSubmit={submitBooking} />}
+          {step === "review" && route && <TripQuoteSummary operatorMode={Boolean(operator)} route={route} quote={quote} busy={busy || (notice.blocked && !uncertain)} uncertain={uncertain} onQuote={requestQuote} onSubmit={submitBooking} />}
           {requestError && <Alert variant="danger" className="mt-5">{requestError}</Alert>}
           {needsLogin && <div className="mt-3 flex flex-wrap gap-3">
             <Button type="button" onClick={logIn}>Log in and continue</Button>
@@ -207,7 +220,7 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
           </div>}
           <div className={`mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:items-center ${currentIndex > 0 ? "sm:justify-between" : "sm:justify-end"}`}>
             {currentIndex > 0 && <Button type="button" disabled={busy || uncertain} variant="outline" className="min-h-12 w-full px-6 py-3 text-sm sm:w-auto" onClick={() => changeStep(steps[currentIndex - 1].id)}>Back</Button>}
-            {step !== "review" && <Button type="submit" disabled={busy || vehicleTypes.length === 0} className="min-h-12 w-full px-7 py-3 text-sm sm:w-52">{busy ? "Checking route..." : step === "details" ? "Continue" : "Review trip"}</Button>}
+            {step !== "review" && <Button type="submit" disabled={busy || notice.blocked || vehicleTypes.length === 0} className="min-h-12 w-full px-7 py-3 text-sm sm:w-52">{busy ? "Checking route..." : step === "details" ? "Continue" : "Review trip"}</Button>}
           </div>
       </form>
     </div>

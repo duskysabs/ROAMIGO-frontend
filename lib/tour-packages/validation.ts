@@ -1,6 +1,7 @@
 import type { BookingDraft, BookingErrors } from "./types";
 import type { VehicleType } from "./types";
 import { earliestBookingDate } from "@/lib/bookings/schedule";
+import { advanceNotice, type BookingAdvancePolicy } from "@/lib/bookings/advance-policy";
 
 // Parses a "YYYY-MM-DD" value as local midnight, matching TripDatePicker's
 // own parsing. `new Date("YYYY-MM-DD")` would parse it as UTC midnight
@@ -54,6 +55,7 @@ export function validateBookingDetails(
   draft: BookingDraft,
   vehicleTypes: VehicleType[],
   now = Date.now(),
+  policy?: BookingAdvancePolicy,
 ): BookingErrors {
   const errors: BookingErrors = {};
   const travelDate = parseLocalDate(draft.travelDate);
@@ -61,7 +63,9 @@ export function validateBookingDetails(
 
   if (travelDate === null) {
     errors.travelDate = "Choose a travel date.";
-  } else if (travelDate < minimumBookingDate) {
+  } else if (policy && draft.travelDate < policy.earliestDepartureDate) {
+    errors.travelDate = advanceNotice(policy);
+  } else if (!policy && travelDate < minimumBookingDate) {
     errors.travelDate = "Choose today or a later date.";
   }
 
@@ -74,7 +78,7 @@ export function validateBookingDetails(
     );
     if (startDatetime === null) {
       errors.preferredStartTime = "Choose a valid start time.";
-    } else if (startDatetime < now) {
+    } else if (!policy && startDatetime < now) {
       errors.preferredStartTime = "Choose a start time that has not passed.";
     }
   }

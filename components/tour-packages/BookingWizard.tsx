@@ -24,6 +24,9 @@ import {
   type VehicleType,
 } from "@/lib/tour-packages/types";
 import { validateBookingDetails } from "@/lib/tour-packages/validation";
+import BookingAdvanceNotice from "@/components/bookings/BookingAdvanceNotice";
+import { useBookingAdvancePolicy } from "@/components/bookings/useBookingAdvancePolicy";
+import { formatAdvanceDeparture, manilaDateTime } from "@/lib/bookings/advance-policy";
 
 type ErrorBody = { message?: string };
 
@@ -42,8 +45,9 @@ function formatPreferredTime(value: string): string {
   return (hours % 12 || 12) + ":" + String(minutes).padStart(2, "0") + " " + suffix;
 }
 
-function buildBookingRequest(tourPackage: TourPackage, draft: BookingDraft) {
-  const start = new Date(draft.travelDate + "T" + draft.preferredStartTime);
+function buildBookingRequest(tourPackage: TourPackage, draft: BookingDraft, useManilaTime = false) {
+  const value = draft.travelDate + "T" + draft.preferredStartTime;
+  const start = useManilaTime ? manilaDateTime(value) : new Date(value);
   const end = new Date(start.getTime() + tourPackage.estimatedDurationMinutes * 60_000);
   const notes = [
     "Pickup location: " + draft.pickupLocation.trim(),
@@ -91,6 +95,7 @@ export default function BookingWizard({
   vehicleTypes: VehicleType[];
   operator?: OperatorBookingContext;
 }) {
+  const notice = useBookingAdvancePolicy(!operator);
   const [uncertain, setUncertain] = useState(false);
   const [confirmedQuote, setConfirmedQuote] = useState("");
   const [step, setStep] = useState<BookingWizardStep>("customize");
@@ -119,8 +124,8 @@ export default function BookingWizard({
 
   async function handleCustomizeSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (bookingRequestInFlight.current) return;
-    const detailErrors = validateBookingDetails(draft, vehicleTypes);
+    if (bookingRequestInFlight.current || notice.blocked) return;
+    const detailErrors = validateBookingDetails(draft, vehicleTypes, Date.now(), notice.policy ?? undefined);
     setErrors(detailErrors);
     setRequestError(null);
     if (Object.keys(detailErrors).length) return;
@@ -129,12 +134,20 @@ export default function BookingWizard({
     setIsSubmitting(true);
     setNeedsLogin(false);
     try {
+      if (!operator) {
+        const current = await notice.refresh();
+        if (!current) return;
+        const latestErrors = validateBookingDetails(draft, vehicleTypes, Date.now(), current);
+        if (Object.keys(latestErrors).length) { setErrors(latestErrors); return; }
+      }
+      setQuote(null); bookingCommand.current = null;
       const response = await fetch(operator ? "/api/staff/face-to-face/quote" : "/api/bookings/quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...buildBookingRequest(tourPackage, draft), ...(operator ?? {}) }),
+        body: JSON.stringify({ ...buildBookingRequest(tourPackage, draft, !operator), ...(operator ?? {}) }),
       });
       const body = await response.json().catch(() => null);
+      if (!response.ok) notice.acceptError(body);
       if (response.status === 401) {
         setNeedsLogin(true);
         setRequestError("Your session expired. Log in in another tab, then return here to request your quotation. Your preferences are kept here.");
@@ -180,7 +193,10 @@ export default function BookingWizard({
       const body = await response.json().catch(() => null);
       if (response.status === 401) { setNeedsLogin(true); setUncertain(true); setRequestError("Log in in another tab, then retry this same submission here."); return; }
       if (!response.ok || !isSubmittedBooking(body)) {
-        if (response.status >= 500 || response.ok) setUncertain(true);
+        if (notice.acceptError(body)) {
+          setQuote(null); bookingCommand.current = null; setUncertain(false); setStep("customize");
+        }
+        else if (response.status >= 500 || response.ok) setUncertain(true);
         setRequestError(
           (body as ErrorBody | null)?.message ??
             "Unable to submit the booking request. Please try again.",
@@ -321,8 +337,9 @@ export default function BookingWizard({
     <div className="mx-auto max-w-6xl">
       <BookingStepper currentIndex={1} />
       <form noValidate onSubmit={handleCustomizeSubmit} className="mt-6 grid gap-6 lg:grid-cols-[1fr_320px]">
+        {!operator && <div className="lg:col-span-2"><BookingAdvanceNotice policy={notice.policy} loading={notice.loading} error={notice.error} onRetry={() => { void notice.refresh(); }} /></div>}
         <div className="space-y-6">
-          <fieldset disabled={isSubmitting} aria-busy={isSubmitting} className="min-w-0 rounded-2xl border border-border bg-background p-6">
+          <fieldset disabled={isSubmitting || notice.blocked} aria-busy={isSubmitting} className="min-w-0 rounded-2xl border border-border bg-background p-6">
             <legend className="sr-only">Package preferences</legend>
             <h2 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none">Your Preferences</h2>
             {Object.keys(errors).length > 0 && (
@@ -335,7 +352,9 @@ export default function BookingWizard({
                 id="travelDate"
                 label="Travel date"
                 value={draft.travelDate}
-                min={earliestBookingDateValue()}
+                min={notice.policy?.earliestDepartureDate ?? earliestBookingDateValue()}
+                shortcut="earliest"
+                minimumDateMessage={notice.policy ? `Departures start ${formatAdvanceDeparture(notice.policy.earliestDepartureDate)}.` : undefined}
                 invalid={Boolean(errors.travelDate)}
                 describedBy={errors.travelDate ? "travelDate-error" : undefined}
                 onChange={(travelDate) => setDraft({ ...draft, travelDate })}
@@ -442,7 +461,7 @@ export default function BookingWizard({
         )}
         <div className="lg:col-span-2 flex flex-wrap justify-end gap-3">
           {needsLogin && <Button href="/auth/login" target="_blank" rel="noopener noreferrer" variant="outline">Log in in another tab</Button>}
-          <Button type="submit" size="lg" disabled={isSubmitting || vehicleTypes.length === 0} className="w-full sm:w-auto">
+          <Button type="submit" size="lg" disabled={isSubmitting || notice.blocked || vehicleTypes.length === 0} className="w-full sm:w-auto">
             {isSubmitting ? "Preparing quotation..." : "Continue to Review"}
           </Button>
         </div>

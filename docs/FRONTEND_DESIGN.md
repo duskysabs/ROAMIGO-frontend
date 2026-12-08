@@ -50,6 +50,22 @@ When adding or materially changing a shared component:
 
 ## Booking location field
 
+### Online booking notice
+
+Custom Trip and Tour Package forms load the backend booking advance policy through `useBookingAdvancePolicy`. `BookingAdvanceNotice` is a booking-feature composition of the existing Alert and Button, not a new global UI component. Calendars use the server-provided earliest departure date. Online customer date/time selections use Asia/Manila; staff face-to-face scheduling remains unchanged. Missing policy settings block progression and provide a retry without discarding the draft. Quote requests refresh the policy, and policy rejection responses discard only the invalid quote and return the customer to date selection.
+
+Administrators manage the policy at `/admin/booking-policy` through existing PageHeading, Panel, Input, Button and Alert components. Concurrent edits reload the saved policy instead of overwriting it. Payment deadlines are independent.
+
+The customer notice uses the shared informational Alert with a short advance-notice message and a separately labelled, human-readable earliest departure. Philippine time is explained once. Departure and return inputs are grouped with existing Card components. The booking notice ready, loading and unavailable states are available in `/component-showcase`, including a working retry example. No global component APIs or design tokens were changed.
+
+Verification for this feature: automated tests, lint, type checks, builds and browser validation have not been run.
+
+### Calendar interaction
+
+Reuse `TripDatePicker` for all date fields. Booking consumers opt into `shortcut="earliest"` and a `minimumDateMessage`; birth-date inputs retain Today and their initial month/year controls. The popup has a visible field-specific heading, full accessible date labels, arrow-key navigation and focus restoration after selection or Escape. It is rendered in a portal, positioned within the visual viewport, and scrolls when space is limited. A disabled parent form closes the popup. Only an eligible selected date receives the filled primary highlight; today retains semantic `aria-current` without a red outline.
+
+`TripDetailsStep` derives an immediate return-date/time warning without clearing customer input. The return calendar starts from the departure date or the policy minimum, whichever is later. `/component-showcase` includes working departure, return, invalid-range and birth-date examples through `BookingCalendarShowcase`. Tests, build, lint, type checks and browser verification for these changes are not run.
+
 - Reuse `components/bookings/LocationField.tsx` for pickup, intermediate stops, and drop-off. It composes the shared `Input` and `Button` controls with the existing booking field wrapper.
 - Search begins after 3 characters and a 450 ms delay. Requests are cancelled when input changes or the field closes. Editing a selected address clears the selected place ID.
 - Arrow keys navigate suggestions, Enter selects, Escape closes, and Tab leaves the field. Loading, empty, selected, unavailable, and rate-limit messages are announced through a status region.

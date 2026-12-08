@@ -1,15 +1,17 @@
 import Button from "@/components/ui/button";
 import type { CustomTripDraft, TripStep, VehicleTypeOption } from "@/lib/bookings/types";
+import { manilaDateTime } from "@/lib/bookings/advance-policy";
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+function formatDate(value: string, useManilaTime: boolean) {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", ...(useManilaTime ? { timeZone: "Asia/Manila" } : {}) }).format(useManilaTime ? manilaDateTime(value) : new Date(value));
 }
 
-export default function TripReviewStep({ draft, vehicleTypes, onEdit, disabled = false }: {
+export default function TripReviewStep({ draft, vehicleTypes, onEdit, disabled = false, useManilaTime = false }: {
   draft: CustomTripDraft;
   vehicleTypes: readonly VehicleTypeOption[];
   onEdit: (step: Exclude<TripStep, "review">) => void;
   disabled?: boolean;
+  useManilaTime?: boolean;
 }) {
   const stops = [draft.pickup, ...draft.additionalStops, draft.dropoff];
   const category = vehicleTypes.find((type) => type.id === draft.vehicleTypeId);
@@ -22,8 +24,8 @@ export default function TripReviewStep({ draft, vehicleTypes, onEdit, disabled =
         </div>
         <dl className="mt-5 grid gap-5 text-sm sm:grid-cols-2">
           {[
-            ["Departure", formatDate(draft.startDatetime)],
-            ["End", formatDate(draft.endDatetime)],
+            [useManilaTime ? "Departure (Asia/Manila)" : "Departure", formatDate(draft.startDatetime, useManilaTime)],
+            [useManilaTime ? "End (Asia/Manila)" : "End", formatDate(draft.endDatetime, useManilaTime)],
             ["Passengers", String(draft.passengerCount)],
             ["Vehicle category", category?.name ?? "Selection pending"],
           ].map(([label, value]) => (

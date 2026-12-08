@@ -1,4 +1,5 @@
 import PaymentPolicyWorkspace from '@/components/admin/PaymentPolicyWorkspace';
+import BookingPolicyWorkspace from '@/components/admin/BookingPolicyWorkspace';
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { isAdminResource } from "@/lib/admin/config";
@@ -9,5 +10,6 @@ export default async function AdminResourcePage({ params }: { params: Promise<{ 
   const { resource } = await params;
   if (!isAdminResource(resource)) notFound();
   if (resource === "payment-policy") return <PaymentPolicyWorkspace />;
+  if (resource === "booking-policy") return <BookingPolicyWorkspace />;
   return resource === "pricing" ? <PricingWorkspace /> : <AdminWorkspace key={resource} resource={resource} />;
 }

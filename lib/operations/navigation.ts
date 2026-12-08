@@ -8,6 +8,7 @@ const administrationGroup: OperationsGroup = {
   id: "administration", label: "Administration", links: [
     { href: "/admin", label: "Overview", icon: "dashboard" },
     { href: "/admin/payment-policy", label: "Payment Policy", icon: "payments" },
+    { href: "/admin/booking-policy", label: "Booking Notice Policy", icon: "calendar" },
     { href: "/admin/staff", label: "Staff", icon: "customers" },
     { href: "/admin/vehicles", label: "Vehicles", icon: "fleet" },
     { href: "/admin/drivers", label: "Drivers", icon: "customers" },

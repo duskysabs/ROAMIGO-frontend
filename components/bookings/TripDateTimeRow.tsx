@@ -1,5 +1,7 @@
 import TripDatePicker from "./TripDatePicker";
 import TripTimePicker from "./TripTimePicker";
+import Card from "@/components/ui/card";
+import { formatAdvanceDeparture } from "@/lib/bookings/advance-policy";
 
 type TripDateTimeRowProps = {
   id: string;
@@ -25,10 +27,12 @@ export default function TripDateTimeRow({ id, label, value, minDate, error, onCh
   const errorId = error ? `${id}-error` : undefined;
 
   return (
-    <div>
+    <Card padding="sm">
       <p className="text-sm font-semibold text-foreground">{label}</p>
       <div className="mt-3 grid gap-4">
         <TripDatePicker id={`${id}-date`} label={label} value={date} min={minDate}
+          shortcut="earliest"
+          minimumDateMessage={minDate ? `${label === "Return" ? "Return on or after" : "Departures start"} ${formatAdvanceDeparture(minDate)}.` : undefined}
           describedBy={errorId} invalid={Boolean(error)}
           onChange={(nextDate) => onChange(joinDateTime(nextDate, time))} />
         <TripTimePicker id={`${id}-time`} label={label} value={time}
@@ -36,6 +40,6 @@ export default function TripDateTimeRow({ id, label, value, minDate, error, onCh
           onChange={(nextTime) => onChange(joinDateTime(date, nextTime))} />
       </div>
       {error && <p id={errorId} className="mt-2 text-sm text-red-800">{error}</p>}
-    </div>
+    </Card>
   );
 }

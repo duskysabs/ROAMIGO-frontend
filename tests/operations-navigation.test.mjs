@@ -38,7 +38,7 @@ test('workspace consolidates calendar, deadlines, balances and reports without d
 test('Administration links stay in the shared sidebar and are absent for Staff', () => {
   const admin = operationsNavigation('ADMIN').find(group => group.id === 'administration');
   assert.deepEqual(admin.links.map(link => link.href), [
-    '/admin', '/admin/payment-policy', '/admin/staff', '/admin/vehicles',
+    '/admin', '/admin/payment-policy', '/admin/booking-policy', '/admin/staff', '/admin/vehicles',
     '/admin/drivers', '/admin/packages', '/admin/pricing',
   ]);
   assert.equal(operationsNavigation('STAFF').flatMap(group => group.links).some(link => link.href.startsWith('/admin')), false);

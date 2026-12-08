@@ -11,6 +11,9 @@ async function harness() {
     export const useEffect=()=>{}; export const useRouter=()=>({push:()=>{throw Error('Must retain recovery instead of navigating away')}});
     export const createEmptyBookingDraft=()=>({travelDate:'2099-12-16',preferredStartTime:'08:00',passengerCount:1,pickupLocation:'Synthetic pickup',vehicleTypeId:'van',specialRequests:'First line\\nSecond line'});
     export const validateBookingDetails=()=>({}); export const earliestBookingDateValue=()=> '2099-01-01';
+    export const useBookingAdvancePolicy=()=>({policy:null,blocked:false,loading:false,error:'',acceptError:()=>false,refresh:async()=>({})});
+    export const manilaDateTime=value=>new Date(value+'+08:00');
+    export const formatAdvanceDeparture=value=>value;
     export const formatCurrency=value=>String(value); export default function Component(){};export const instance=${++instance};`);
   const jsxUrl=data('export const jsx=(type,props)=>({type,props});export const jsxs=jsx;');
   const source=await readFile(new URL('../components/tour-packages/BookingWizard.tsx',import.meta.url),'utf8');

@@ -1,17 +1,21 @@
 import type { CustomTripDraft, TripErrors, VehicleTypeOption } from "./types";
 import { bookingNotes } from "./integration";
+import { advanceNotice, manilaDateTime, type BookingAdvancePolicy } from "./advance-policy";
 
 export function validateTripDetails(
   draft: CustomTripDraft,
   vehicleTypes: readonly VehicleTypeOption[],
   now = Date.now(),
+  policy?: BookingAdvancePolicy,
 ): TripErrors {
   const errors: TripErrors = {};
-  const start = new Date(draft.startDatetime).getTime();
-  const end = new Date(draft.endDatetime).getTime();
+  const start = (policy ? manilaDateTime(draft.startDatetime) : new Date(draft.startDatetime)).getTime();
+  const end = (policy ? manilaDateTime(draft.endDatetime) : new Date(draft.endDatetime)).getTime();
 
   if (!Number.isFinite(start)) errors.startDatetime = "Choose a departure date and time.";
-  else if (start < now) {
+  else if (policy && draft.startDatetime.slice(0, 10) < policy.earliestDepartureDate) {
+    errors.startDatetime = advanceNotice(policy);
+  } else if (!policy && start < now) {
     errors.startDatetime = "Choose a departure time that has not passed.";
   }
   if (!Number.isFinite(end)) errors.endDatetime = "Choose an end date and time.";

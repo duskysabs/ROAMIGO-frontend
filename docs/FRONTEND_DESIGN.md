@@ -146,3 +146,7 @@ Administration, Booking and Accounting use the feature-level `OperationsShell` w
 ## Operations record views
 
 `RecordsWorkspace` and `WorkspaceViews` are feature compositions of existing Button, Alert, StaffUI Panel/Modal/Badge/Stats and labelled tables. They own the calendar, drill-down and report layout rather than adding globally shared components. Payment deadline badges use warning for Due within 3 days and danger for Overdue; both are represented in OperationsUIShowcase. See OPERATIONS_RECORDS.md for data semantics and verification status.
+
+## Partner integrations
+
+Admin Integrations reuses the portal shell and existing PageHeading, Card, Button, Input, FormField, Alert, EmptyState and Dialog. Read-only catalog keys have explicit expiry, a one-time secret view, usage metadata and named revocation confirmation. No shared component APIs changed. See docs/ADMIN_INTEGRATIONS.md for access boundaries and rollout. Browser, mobile and keyboard checks are not run for this addition.

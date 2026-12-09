@@ -33,9 +33,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ reso
     }
     if (!isAdminResource(resource)) return json({ message: "Unknown administration section." }, 404);
     const definition = adminResources[resource];
-    const page = Number(new URL(request.url).searchParams.get("page") ?? "1");
+    const input = new URL(request.url).searchParams;
+    const page = Number(input.get("page") ?? "1");
     if (!Number.isSafeInteger(page) || page < 1) return json({ message: "Invalid page." }, 400);
-    const path = definition.listPath + (definition.paginated ? "?limit=20&page=" + page : "");
+    const search = input.get("search")?.trim() ?? "";
+    const eligibleDriver = input.get("eligibleDriver");
+    if ((input.has("search") && (!["staff", "drivers"].includes(resource) || search.length > 100)) ||
+      (eligibleDriver !== null && (resource !== "staff" || eligibleDriver !== "true"))) return json({ message: "Invalid record search." }, 400);
+    const query = definition.paginated ? new URLSearchParams({ limit: "20", page: String(page) }) : new URLSearchParams();
+    if (search) query.set("search", search);
+    if (eligibleDriver === "true") { query.set("hasDriver", "false"); query.set("employmentStatus", "ACTIVE"); query.set("accountStatus", "ACTIVE"); }
+    const path = definition.listPath + (query.size ? "?" + query : "");
     return json(await backendRequest(path, { headers }));
   } catch (error) { return failure(error); }
 }

@@ -73,17 +73,16 @@ export default function BookingPolicyWorkspace() {
     <PageHeading title="Booking Notice Policy" description="Set advance notice for customer online Custom Trip and Tour Package bookings. All dates use Asia/Manila." action={<Button variant="outline" disabled={loading || busy} onClick={() => { setMessage(""); void refresh(); }}>Reload policy</Button>} />
     {error && <Alert variant="danger">{error}</Alert>}
     {message && <Alert variant="success">{message}</Alert>}
-    <Panel title="Minimum Advance Booking Days">
+    <div className="admin-policy-layout"><Panel title="Update booking notice" subtitle="Choose how far ahead customers must book online.">
       <form onSubmit={save} noValidate className="staff-form-pad space-y-4">
         {loading && <p role="status">Loading booking notice settings...</p>}
-        {policy && <p className="text-sm text-muted-foreground">Current setting: {policy.minimumAdvanceDays} calendar days. Earliest departure: {policy.earliestDepartureDate}. Version {policy.version}, updated {new Date(policy.updatedAt).toLocaleString("en-PH", { timeZone: "Asia/Manila" })} (Asia/Manila).</p>}
         <label htmlFor="minimum-advance-days" className="block max-w-sm">Minimum Advance Booking Days
           <Input id="minimum-advance-days" type="number" min={1} max={3650} step="1" required value={days} disabled={loading || busy || !policy} aria-describedby="advance-policy-preview" onChange={event => { setDays(event.target.value); setMessage(""); }} />
         </label>
-        <p id="advance-policy-preview" role="status" className="text-sm">{preview ? `Based on the server date ${policy!.serverDate}, the proposed earliest departure is ${preview} (Asia/Manila).` : "Enter a whole number from 1 to 3,650 to preview the earliest departure."}</p>
-        <p className="text-sm text-muted-foreground">This is a calendar-day rule, not a rolling number of hours. Changes apply to new quotes and unsubmitted online requests. Existing bookings, staff-created face-to-face bookings and payment deadlines are unchanged.</p>
+        <div id="advance-policy-preview" role="status" className="admin-policy-preview"><strong>Earliest departure preview</strong>{preview ? <>{new Date(preview + "T00:00:00Z").toLocaleDateString("en-PH", { dateStyle: "long", timeZone: "UTC" })}<p className="text-sm text-muted-foreground">Based on the server date {policy!.serverDate}, Asia/Manila.</p></> : "Enter a whole number from 1 to 3,650 to preview the earliest departure."}</div>
+        <p className="admin-policy-note">This calendar-day rule applies to new quotes and unsubmitted online requests. Existing bookings, staff-created face-to-face bookings and payment deadlines are unchanged.</p>
         <Button type="submit" disabled={loading || busy || locked || !policy || !validDays || Number(days) === policy.minimumAdvanceDays}>{busy ? "Saving..." : "Save policy"}</Button>
       </form>
-    </Panel>
+    </Panel><aside className="admin-policy-summary" aria-label="Current booking notice policy"><h2>Current policy</h2>{policy ? <dl><div><dt>Minimum advance notice</dt><dd className="admin-policy-value">{policy.minimumAdvanceDays}<span>calendar days</span></dd></div><div><dt>Earliest eligible departure</dt><dd>{new Date(policy.earliestDepartureDate + "T00:00:00Z").toLocaleDateString("en-PH", { dateStyle: "long", timeZone: "UTC" })}</dd></div><div><dt>Last updated · Asia/Manila</dt><dd>{new Date(policy.updatedAt).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })}</dd></div><div><dt>Policy version</dt><dd>{policy.version}</dd></div></dl> : <p className="text-muted-foreground">{loading ? "Loading current policy…" : "Reload to view the current policy."}</p>}</aside></div>
   </>;
 }

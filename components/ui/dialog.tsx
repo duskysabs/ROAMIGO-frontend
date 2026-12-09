@@ -2,12 +2,15 @@
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import Button from "./button";
+import styles from "./dialog.module.css";
 
-export default function Dialog({ title, children, onClose, busy = false }: {
+export default function Dialog({ title, children, onClose, busy = false, footer, size = "default" }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
   busy?: boolean;
+  footer?: ReactNode;
+  size?: "default" | "wide";
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -25,13 +28,13 @@ export default function Dialog({ title, children, onClose, busy = false }: {
       if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
     };
   }, []);
-  return <dialog ref={dialog} aria-labelledby={titleId} aria-modal="true"
+  const header = <div className={footer ? styles.header : "mb-5 flex items-start justify-between gap-4"}>
+    <h2 ref={heading} id={titleId} tabIndex={-1} className="text-xl font-bold outline-none">{title}</h2>
+    <Button type="button" variant="quiet" size="sm" disabled={busy} onClick={onClose} aria-label="Close dialog">Close</Button>
+  </div>;
+  return <dialog ref={dialog} aria-labelledby={titleId} aria-modal="true" aria-busy={busy} data-layout={footer ? "framed" : undefined} data-size={size}
     onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}
-    className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_1rem)] max-w-md overflow-y-auto rounded-2xl border border-border bg-background p-4 text-foreground shadow-xl backdrop:bg-foreground/40 sm:p-6">
-    <div className="mb-5 flex items-start justify-between gap-4">
-      <h2 ref={heading} id={titleId} tabIndex={-1} className="text-xl font-bold outline-none">{title}</h2>
-      <Button type="button" variant="quiet" size="sm" disabled={busy} onClick={onClose} aria-label="Close dialog">Close</Button>
-    </div>
-    {children}
+    className={`fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_1rem)] ${size === "wide" ? "max-w-5xl" : "max-w-md"} overflow-y-auto rounded-2xl border border-border bg-background text-foreground shadow-xl backdrop:bg-foreground/40 ${footer ? styles.framed : "p-4 sm:p-6"}`}>
+    {footer ? <div className={styles.frame}>{header}<div className={styles.body}>{children}</div><div className={styles.footer}>{footer}</div></div> : <>{header}{children}</>}
   </dialog>;
 }

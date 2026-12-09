@@ -1,6 +1,8 @@
 "use client";
-import { PageHeading } from "@/components/staff/StaffUI";
-import { useEffect, useRef, useState, type FormEvent, type SelectHTMLAttributes } from "react";
+import { Badge, PageHeading } from "@/components/staff/StaffUI";
+import Dialog from "@/components/ui/dialog";
+import AdminPersonPicker from "./AdminPersonPicker";
+import { useEffect, useId, useRef, useState, type FormEvent, type SelectHTMLAttributes } from "react";
 import { Alert, Button, Card, EmptyState, FormField, Input, Textarea } from "@/components/ui";
 import { adminResources, isRecord, recordStatus, recordTitle, stopFields, text, type AdminAction, type AdminField, type AdminResource } from "@/lib/admin/config";
 import { buildAdminFields, manilaDateTime } from "@/lib/admin/forms";
@@ -10,6 +12,14 @@ type Editor = { action: AdminAction; row?: Row };
 type Values = Record<string, string>;
 type CatalogType = { id: string; name: string; isActive: boolean };
 const selectClass = "min-h-12 w-full rounded-xl border border-border bg-background px-4 py-3 text-base text-foreground focus:outline-2 focus:outline-primary sm:text-sm";
+function submitLabel(resource: AdminResource, action: AdminAction) {
+  if (action.id === "create") return { staff: "Create staff profile", vehicles: "Create vehicle", drivers: "Create driver", packages: "Create package" }[resource as "staff" | "vehicles" | "drivers" | "packages"] || action.label;
+  if (action.id === "edit") return { staff: "Save profile", vehicles: "Save vehicle", drivers: "Update licence", packages: "Save package" }[resource as "staff" | "vehicles" | "drivers" | "packages"] || action.label;
+  if (action.id === "pair") return "Save driver pairing";
+  if (action.id === "employment") return "Update employment status";
+  if (action.id === "status") return "Update readiness";
+  return action.label;
+}
 const blankStop = (): Values => ({ locationName: "", formattedAddress: "", activity: "", latitude: "", longitude: "", defaultStopMinutes: "0" });
 
 function CategorySelect({ invalid, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }) {
@@ -38,7 +48,7 @@ function initialValues(editor: Editor): Values {
 }
 function Field({ field, value, onChange, id, catalog }: { field: AdminField; value: string; onChange: (value: string) => void; id: string; catalog?: CatalogType[] }) {
   if (field.name === "vehicleTypeId" && catalog) return <FormField htmlFor={id} label="Vehicle category" hint="Inactive categories remain available for existing fleet records."><CategorySelect id={id} name={id} required value={value} onChange={event => onChange(event.target.value)} className={selectClass}><option value="">Choose a vehicle category</option>{catalog.map(type => <option key={type.id} value={type.id}>{type.name}{type.isActive ? "" : " (inactive)"}</option>)}</CategorySelect></FormField>;
-  if (field.kind === "select") return <div><label className="text-sm font-semibold" htmlFor={id}>{field.label}</label><select id={id} name={id} required value={value} onChange={event => onChange(event.target.value)} className={"mt-2 " + selectClass}><option value="">Choose {field.label.toLowerCase()}</option>{field.options?.map(option => <option key={option} value={option}>{option.replaceAll("_", " ")}</option>)}</select></div>;
+  if (field.kind === "select") return <div><label className="text-sm font-semibold" htmlFor={id}>{field.label}</label><select id={id} name={id} required value={value} onChange={event => onChange(event.target.value)} className={"mt-2 " + selectClass}><option value="">Choose {field.label.toLowerCase()}</option>{field.options?.map(option => <option key={option} value={option}>{option.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase())}</option>)}</select></div>;
   return <FormField htmlFor={id} label={field.label} optional={field.optional} hint={field.hint}>
     {field.kind === "textarea" ? <Textarea name={id} value={value} onChange={event => onChange(event.target.value)} required={!field.optional} maxLength={field.maxLength} rows={3} /> :
       <Input name={id} type={field.kind ?? "text"} value={value} onChange={event => onChange(event.target.value)} required={!field.optional} min={field.min} max={field.max} step={field.step} maxLength={field.maxLength} />}
@@ -53,9 +63,25 @@ function RecordDetails({ resource, row }: { resource: AdminResource; row: Row })
   if (resource === "drivers") entries.push(["Staff ID", text(row.staffId)], ["Licence", text(row.licenseNumber)], ["Licence expiry", text(row.licenseExpiry).slice(0, 10)], ["Designated vehicle", isRecord(row.vehicle) ? text(row.vehicle.vehicleModel) + " · " + text(row.vehicle.plateNumber) : "Not paired"]);
   if (resource === "packages") entries.push(["Base price (PHP)", text(row.basePrice)], ["Duration (minutes)", text(row.estimatedDurationMinutes)], ["Route stops", Array.isArray(row.stops) ? String(row.stops.length) : "0"]);
   if (resource === "pricing") entries.push(["Vehicle type", text(type.vehicleType)], ["Vehicle type ID", text(row.vehicleTypeId)], ["Base rate (PHP)", text(row.baseRate)], ["Minimum adjustment (%)", text(row.minAdjustmentPct)], ["Maximum adjustment (%)", text(row.maxAdjustmentPct)], ["Effective from", text(row.effectiveFrom)], ["Effective until", text(row.effectiveUntil) || "No end date"]);
-  return <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">{entries.map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 break-words [overflow-wrap:anywhere]">{value || "Not provided"}</dd></div>)}</dl>;
+  return <details className="admin-record-details"><summary>Record details & references</summary><dl className="admin-detail-grid">{entries.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "Not provided"}</dd></div>)}</dl></details>;
+}
+
+function RecordSummary({ resource, row }: { resource: AdminResource; row: Row }) {
+  const user = isRecord(row.user) ? row.user : {};
+  const vehicle = isRecord(row.vehicle) ? row.vehicle : {};
+  const type = isRecord(row.vehicleType) ? row.vehicleType : {};
+  const money = (value: unknown) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(Number(value));
+  const fields: [string, string][] = resource === "staff"
+    ? [["Phone", text(user.phoneNumber) || "Not provided"], ["Driver profile", isRecord(row.driver) ? "Linked" : "Not linked"]]
+    : resource === "vehicles"
+      ? [["Plate number", text(row.plateNumber)], ["Passengers", text(row.passengerCapacity)], ["Category", text(type.vehicleType) || "Not recorded"], ["Designated Driver", isRecord(row.assignedDriver) ? recordTitle("drivers", row.assignedDriver) : "Not paired"]]
+      : resource === "drivers"
+        ? [["Licence", text(row.licenseNumber)], ["Expires", text(row.licenseExpiry).slice(0, 10)], ["Vehicle", text(vehicle.plateNumber) || "Not paired"]]
+        : [["Base price", money(row.basePrice)], ["Duration", `${Math.floor(Number(row.estimatedDurationMinutes) / 60)}h${Number(row.estimatedDurationMinutes) % 60 ? ` ${Number(row.estimatedDurationMinutes) % 60}m` : ""}`], ["Route stops", Array.isArray(row.stops) ? String(row.stops.length) : "0"]];
+  return <dl className="admin-record-summary">{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "Not provided"}</dd></div>)}</dl>;
 }
 function AdminEditor({ editor, resource, catalog, onClose, onSaved }: { editor: Editor; resource: AdminResource; catalog: CatalogType[]; onClose: () => void; onSaved: () => void }) {
+  const formId = useId();
   const [values, setValues] = useState<Values>(() => initialValues(editor));
   const [stops, setStops] = useState<Values[]>(() => Array.isArray(editor.row?.stops) ? editor.row.stops.filter(isRecord).map(stop => Object.fromEntries(stopFields.map(field => [field.name, text(stop[field.name])]))) : [blankStop(), blankStop()]);
   const [confirmed, setConfirmed] = useState(false);
@@ -63,8 +89,6 @@ function AdminEditor({ editor, resource, catalog, onClose, onSaved }: { editor: 
   const [uncertain, setUncertain] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus(); }, []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (inFlight.current || uncertain) return;
@@ -92,17 +116,17 @@ function AdminEditor({ editor, resource, catalog, onClose, onSaved }: { editor: 
       setError(failure instanceof Error ? failure.message : "The service could not be reached.");
     } finally { inFlight.current = false; setBusy(false); }
   }
-  return <Card className="admin-card"><form onSubmit={submit} className="space-y-5">
-    <div><h2 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none">{editor.action.label}</h2>{editor.row && <p className="mt-2 break-all text-sm text-muted-foreground">{recordTitle(resource, editor.row)} · {editor.row.id}</p>}</div>
+  return <Dialog title={editor.action.label} busy={busy} onClose={onClose} footer={<><Button className="staff-button" type="submit" form={formId} disabled={busy || uncertain}>{busy ? "Saving..." : submitLabel(resource, editor.action)}</Button><Button className="staff-button" type="button" variant="outline" disabled={busy} onClick={onClose}>{uncertain ? "Close and refresh records" : "Cancel"}</Button></>}><form id={formId} onSubmit={submit} className="admin-editor-form">
+    {editor.row && <p className="admin-editor-context">{recordTitle(resource, editor.row)}<span>Reference {editor.row.id.slice(0, 8).toUpperCase()}</span></p>}
     <fieldset disabled={busy || uncertain} className="space-y-5">
-      <div className="grid gap-5 sm:grid-cols-2">{editor.action.fields.map(field => <Field key={field.name} id={"admin-" + field.name} field={field} catalog={catalog} value={values[field.name] ?? ""} onChange={value => setValues(current => ({ ...current, [field.name]: value }))} />)}</div>
+      <div className="grid gap-5 sm:grid-cols-2">{editor.action.fields.map(field => ["staffId", "driverId"].includes(field.name) ? <AdminPersonPicker key={field.name} kind={field.name === "staffId" ? "staff" : "driver"} id={"admin-" + field.name} value={values[field.name] ?? ""} initialLabel={isRecord(editor.row?.assignedDriver) ? recordTitle("drivers", editor.row.assignedDriver) : undefined} onChange={value => setValues(current => ({ ...current, [field.name]: value }))} /> : <Field key={field.name} id={"admin-" + field.name} field={field} catalog={catalog} value={values[field.name] ?? ""} onChange={value => setValues(current => ({ ...current, [field.name]: value }))} />)}</div>
       {editor.action.stops && <section aria-label="Package route" className="space-y-4"><h3 className="font-bold">Ordered route</h3><p className="text-sm text-muted-foreground">The first stop is pickup and the last is drop-off. Stops between them are intermediate stops.</p>{stops.map((stop, index) => <fieldset key={index} className="rounded-xl border border-border p-4"><legend className="px-2 font-semibold">Stop {index + 1} ({index === 0 ? "Pickup" : index === stops.length - 1 ? "Drop-off" : "Intermediate"})</legend><div className="grid gap-4 sm:grid-cols-2">{stopFields.map(field => <Field key={field.name} id={"stop-" + index + "-" + field.name} field={field} value={stop[field.name] ?? ""} onChange={value => setStops(current => current.map((item, position) => position === index ? { ...item, [field.name]: value } : item))} />)}</div>{stops.length > 2 && <Button className="mt-4" type="button" variant="quiet" onClick={() => setStops(current => current.filter((_, position) => position !== index))}>Remove stop {index + 1}</Button>}</fieldset>)}<Button className="staff-button" type="button" variant="outline" disabled={stops.length >= 30} onClick={() => setStops(current => [...current.slice(0, -1), blankStop(), current[current.length - 1]])}>Add intermediate stop</Button></section>}
       {editor.action.confirmation && <label className="flex items-start gap-3 rounded-xl border border-border bg-surface-warm p-4 text-sm leading-6"><input type="checkbox" required checked={confirmed} onChange={event => setConfirmed(event.target.checked)} className="mt-1 h-5 w-5 accent-primary" /><span>{editor.action.confirmation}</span></label>}
     </fieldset>
     {error && <Alert variant="danger">{error}</Alert>}
     {uncertain && <Alert variant="warning">The result could not be confirmed. Refresh the records and check whether the change was saved before trying again.</Alert>}
-    <div className="flex flex-wrap gap-3"><Button className="staff-button" type="submit" disabled={busy || uncertain}>{busy ? "Saving..." : "Save change"}</Button><Button className="staff-button" type="button" variant="outline" disabled={busy} onClick={onClose}>{uncertain ? "Close and refresh records" : "Cancel"}</Button></div>
-  </form></Card>;
+
+  </form></Dialog>;
 }
 export default function AdminWorkspace({ resource }: { resource: AdminResource }) {
   const definition = adminResources[resource];
@@ -119,6 +143,14 @@ export default function AdminWorkspace({ resource }: { resource: AdminResource }
   const [notice, setNotice] = useState<string | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [search, setSearch] = useState("");
+  const editorTrigger = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!editor && !loading && (resource !== "vehicles" || !catalogLoading) && editorTrigger.current) {
+      const trigger = editorTrigger.current;
+      (trigger.isConnected ? trigger : document.getElementById(trigger.id))?.focus();
+      editorTrigger.current = null;
+    }
+  }, [editor, loading, resource, catalogLoading]);
   function reload() { setLoading(true); setCatalogLoading(true); setRefresh(value => value + 1); }
   useEffect(() => {
     const controller = new AbortController();
@@ -150,12 +182,12 @@ export default function AdminWorkspace({ resource }: { resource: AdminResource }
     return () => controller.abort();
   }, [resource, refresh]);
   const visible = rows.filter(row => (recordTitle(resource, row) + " " + row.id + " " + text(row.plateNumber) + " " + recordStatus(row)).toLowerCase().includes(search.toLowerCase()));
-  return <><PageHeading title={definition.title} description={definition.description} action={<Button className="staff-button" disabled={loading || Boolean(error) || Boolean(editor) || (resource === "vehicles" && (catalogLoading || catalogError || !catalog.length))} onClick={() => { setNotice(null); setEditor({ action: definition.actions[0] }); }}>{definition.actions[0].label}</Button>} />
+  return <><PageHeading title={definition.title} description={definition.description} action={<Button className="staff-button" disabled={loading || Boolean(error) || Boolean(editor) || (resource === "vehicles" && (catalogLoading || catalogError || !catalog.length))} onClick={event => { editorTrigger.current = event.currentTarget; setNotice(null); setEditor({ action: definition.actions[0] }); }}>{definition.actions[0].label}</Button>} />
     {notice && <Alert variant="success">{notice}</Alert>}
     {editor && <AdminEditor key={editor.action.id + (editor.row?.id ?? "new")} editor={editor} resource={resource} catalog={catalog} onClose={() => { setEditor(null); reload(); }} onSaved={() => { setEditor(null); setNotice("Change saved. Records are being refreshed."); reload(); }} />}
-    {resource === "vehicles" && <Card className="admin-card" padding="sm"><h2 className="font-semibold">Vehicle categories</h2>{catalogLoading ? <p role="status" className="mt-2 text-sm">Loading vehicle categories...</p> : catalogError ? <p role="alert" className="mt-2 text-sm text-muted-foreground">The vehicle catalog is unavailable. Use Refresh records to retry.</p> : catalog.length ? <dl className="mt-2 space-y-2 text-sm">{catalog.map(type => <div key={type.id} className="flex flex-wrap gap-2"><dt className="font-semibold">{type.name}{type.isActive ? "" : " (inactive)"}</dt><dd className="break-all">{type.id}</dd></div>)}</dl> : <p className="mt-2 text-sm text-muted-foreground">No vehicle categories exist. A category must be set up before adding a vehicle.</p>}</Card>}
-    <div className="flex flex-wrap items-end gap-3"><div className="min-w-48 flex-1"><label htmlFor="admin-search" className="text-sm font-semibold">Filter this page</label><Input id="admin-search" className="mt-2" value={search} onChange={event => setSearch(event.target.value)} placeholder="Name, reference or status" /></div><Button className="staff-button" variant="outline" disabled={loading || Boolean(editor)} onClick={reload}>Refresh records</Button></div>
-    {loading ? <p role="status">Loading records...</p> : error ? <Alert variant="danger">{error} <Button className="staff-button" variant="quiet" onClick={reload}>Try again</Button></Alert> : !visible.length ? <EmptyState title={search ? "No matching records" : "No records yet"} description={search ? "Change the filter to see more records on this page." : "Create a record to get started."} /> : <div className="space-y-4">{visible.map(row => <Card className="admin-card" key={row.id}><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold">{recordTitle(resource, row)}</h2><p className="mt-1 text-sm font-semibold text-primary">{recordStatus(row).replaceAll("_", " ")}</p></div><div className="min-w-48"><label htmlFor={"actions-" + row.id} className="sr-only">Actions for {recordTitle(resource, row)}</label><select id={"actions-" + row.id} className={selectClass} disabled={Boolean(editor)} value="" onChange={event => { const action = definition.actions.find(item => item.id === event.target.value); if (action) { setNotice(null); setEditor({ action, row }); } }}><option value="">Choose action</option>{definition.actions.filter(action => action.record).map(action => <option key={action.id} value={action.id}>{action.label}</option>)}</select></div></div><RecordDetails resource={resource} row={row} /></Card>)}</div>}
-    {definition.paginated && <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted-foreground">Page {page} of {pages} · {total} records</p><div className="flex gap-2"><Button className="staff-button" variant="outline" disabled={loading || Boolean(editor) || page <= 1} onClick={() => { setLoading(true); setPage(value => value - 1); }}>Previous</Button><Button className="staff-button" variant="outline" disabled={loading || Boolean(editor) || page >= pages} onClick={() => { setLoading(true); setPage(value => value + 1); }}>Next</Button></div></div>}
+    {resource === "vehicles" && <div className="admin-catalog"><strong>Vehicle categories</strong>{catalogLoading ? <p role="status">Loading vehicle categories...</p> : catalogError ? <p role="alert">The vehicle catalog is unavailable. Use Refresh records to retry.</p> : catalog.length ? <div className="admin-category-list">{catalog.map(type => <span key={type.id}>{type.name}{type.isActive ? "" : " (inactive)"}</span>)}</div> : <p>No vehicle categories exist. A category must be set up before adding a vehicle.</p>}</div>}
+    <div className="admin-toolbar"><div><label htmlFor="admin-search">Search this page</label><Input id="admin-search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Name, reference or status" /></div><p className="admin-result-count" role="status">{!loading && !error ? `${visible.length} shown${definition.paginated ? ` of ${total} records` : ""}` : ""}</p><Button className="staff-button" variant="outline" disabled={loading || Boolean(editor)} onClick={reload}>Refresh records</Button></div>
+    {loading ? <p role="status" className="admin-loading">Loading records...</p> : error ? <Alert variant="danger">{error} <Button className="staff-button" variant="quiet" onClick={reload}>Try again</Button></Alert> : !visible.length ? <EmptyState title={search ? "No matching records" : "No records yet"} description={search ? "Change the filter to see more records on this page." : "Create a record to get started."} /> : <div className="admin-record-list">{visible.map(row => <Card className="admin-card admin-record" key={row.id}><div className="admin-record-header"><div className="admin-record-identity"><h2>{recordTitle(resource, row)}</h2><Badge status={recordStatus(row)} /></div><div className="admin-record-action"><Button id={"edit-" + row.id} variant="outline" className="staff-button" disabled={Boolean(editor)} onClick={event => { const action = definition.actions.find(item => item.id === "edit"); if (action) { editorTrigger.current = event.currentTarget; setNotice(null); setEditor({ action, row }); } }}>{resource === "drivers" ? "Edit licence" : resource === "packages" ? "Edit package" : resource === "vehicles" ? "Edit vehicle" : "Edit profile"}</Button><div><label htmlFor={"actions-" + row.id} className="sr-only">More actions for {recordTitle(resource, row)}</label><select id={"actions-" + row.id} disabled={Boolean(editor)} value="" onChange={event => { const action = definition.actions.find(item => item.id === event.target.value); if (action) { editorTrigger.current = event.currentTarget; setNotice(null); setEditor({ action, row }); } }}><option value="">More actions</option>{definition.actions.filter(action => action.record && action.id !== "edit").map(action => <option key={action.id} value={action.id}>{action.label}</option>)}</select></div></div></div><RecordSummary resource={resource} row={row} /><RecordDetails resource={resource} row={row} /></Card>)}</div>}
+    {definition.paginated && <div className="admin-pagination"><p>Page {page} of {pages}<span>{total} total records</span></p><div><Button className="staff-button" variant="outline" disabled={loading || Boolean(editor) || page <= 1} onClick={() => { setLoading(true); setPage(value => value - 1); }}>Previous</Button><Button className="staff-button" variant="outline" disabled={loading || Boolean(editor) || page >= pages} onClick={() => { setLoading(true); setPage(value => value + 1); }}>Next</Button></div></div>}
   </>;
 }

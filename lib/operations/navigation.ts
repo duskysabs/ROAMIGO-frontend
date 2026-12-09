@@ -14,6 +14,7 @@ const administrationGroup: OperationsGroup = {
     { href: "/admin/drivers", label: "Drivers", icon: "customers" },
     { href: "/admin/packages", label: "Tour Packages", icon: "bookings" },
     { href: "/admin/pricing", label: "Pricing", icon: "reports" },
+    { href: "/admin/integrations", label: "Integrations", icon: "reports" },
   ],
 };
 

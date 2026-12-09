@@ -222,7 +222,8 @@
 .operations-portal .operations-nav-heading { margin: 8px 12px 2px; font-size: 11px; letter-spacing: .07em; }
 .operations-group-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 8px; font: inherit; color: inherit; text-align: left; text-transform: inherit; letter-spacing: inherit; border-radius: 6px; }
 .operations-group-toggle:hover { background: var(--surface-warm, #fbf7f2); color: var(--foreground); }
-.operations-group-chevron { font-size: 22px; line-height: 1; font-weight: 400; }
+.operations-group-chevron { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex-shrink: 0; }
+.operations-group-chevron svg, .operations-portal .staff-menu-toggle svg, .operations-portal .staff-nav-close svg { width: 20px; height: 20px; }
 .operations-navigation-groups nav[hidden] { display: none; }
 .staff-portal.operations-portal .staff-sidebar nav a { min-height: 44px; font-size: 13px; }
 .operations-portal .staff-topbar { gap: 16px; }
@@ -261,6 +262,14 @@
   .operations-portal .staff-panel-head > a, .operations-portal .staff-panel-head > button { min-height: 44px; }
   .operations-portal .staff-responsive-table td { font-size: 13px; }
   .operations-portal .staff-panel-head { padding: 16px; }
+}
+@media(max-width:480px) {
+  .operations-portal .staff-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .operations-portal .staff-stat { display: block; position: relative; min-height: 144px; padding: 14px; }
+  .operations-portal .staff-stat-icon { position: absolute; top: 14px; right: 14px; }
+  .operations-portal .staff-stat p { min-height: 36px; padding-right: 34px; }
+  .operations-portal .staff-stat-value { display: block; margin-top: 8px; font-size: clamp(20px, 6vw, 24px); line-height: 1.15; overflow-wrap: normal; word-break: normal; }
+  .operations-portal .staff-stat-value.is-currency { white-space: nowrap; letter-spacing: -.04em; }
 }
 @media(prefers-reduced-motion:reduce) { .operations-portal *, .operations-portal *::before, .operations-portal *::after { transition: none !important; scroll-behavior: auto !important; } }
 

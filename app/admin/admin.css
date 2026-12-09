@@ -1,7 +1,165 @@
-.admin-portal .admin-card { border-radius: 9px; box-shadow: none; padding: 16px; }
-.admin-portal .admin-card > form { font-size: 12px; }
-.admin-portal .staff-content > .staff-page-heading { margin-bottom: 20px; }
-.admin-portal .staff-content button:not(.staff-dialog button) { font-size: 12px; }
-.admin-portal .staff-table tbody th { background: white; color: var(--foreground); }
-.admin-portal .admin-card label:has(input[type="checkbox"]) { flex-direction: row; }
-.admin-portal input[type="checkbox"] { width: 20px; min-height: 20px; flex-shrink: 0; padding: 0; }
+/* Scope the readable Administration scale to its existing Operations shell. */
+.staff-portal.admin-portal { font-size: 14px; line-height: 1.6; }
+.staff-portal.admin-portal .staff-content { max-width: 1440px; padding: 32px clamp(20px, 3vw, 48px) 56px; }
+.staff-portal.admin-portal .staff-content > * + :not(dialog) { margin-top: 24px; }
+.staff-portal.admin-portal .staff-page-heading { margin-bottom: 0; align-items: center; gap: 24px; }
+.staff-portal.admin-portal .staff-page-heading h1 { font-size: clamp(26px, 2.4vw, 34px); line-height: 1.2; letter-spacing: -.8px; }
+.staff-portal.admin-portal .staff-page-heading p { font-size: 14px; line-height: 1.7; max-width: 68ch; margin-top: 10px; }
+.staff-portal.admin-portal :is(.admin-card, .staff-panel) { border-radius: 14px; border-color: var(--border); box-shadow: none; min-width: 0; }
+.staff-portal.admin-portal .admin-card { padding: 24px; }
+.staff-portal.admin-portal .staff-content :is(h2, .staff-panel-head h2) { font-size: 17px; line-height: 1.4; letter-spacing: -.2px; }
+.staff-portal.admin-portal .staff-content h3 { font-size: 16px; line-height: 1.4; }
+.staff-portal.admin-portal :is(.staff-button, button[type=submit]) { min-height: 44px; padding: 11px 16px; font-size: 13px; line-height: 1.4; white-space: normal; }
+.staff-portal.admin-portal label { display: block; font-size: 13px; line-height: 1.5; font-weight: 600; }
+.staff-portal.admin-portal label > :is(input, select) { display: block; margin-top: 8px; }
+.staff-portal.admin-portal :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { width: 100%; max-width: 100%; min-width: 0; min-height: 46px; padding: 11px 13px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; line-height: 1.5; background: var(--background); color: var(--foreground); }
+.staff-portal.admin-portal textarea { min-height: 110px; }
+.staff-portal.admin-portal input:disabled, .staff-portal.admin-portal select:disabled { background: var(--surface-warm); }
+.staff-portal.admin-portal small { font-size: 12px; }
+.staff-portal.admin-portal .staff-badge { width: fit-content; font-size: 11px; padding: 5px 9px; line-height: 1.3; word-break: normal; overflow-wrap: normal; }
+
+/* Grouped overview destinations are generous, fully clickable touch targets. */
+.admin-overview { display: grid; gap: 36px; }
+.admin-section-heading { margin-bottom: 16px; }
+.admin-section-heading p { color: var(--muted-foreground); font-size: 13px; margin-top: 5px; }
+.admin-overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.admin-overview-link { display: flex; align-items: flex-start; gap: 16px; min-width: 0; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--background); transition: border-color .15s, background .15s; }
+.admin-overview-link:hover { border-color: var(--primary); background: var(--surface-warm); }
+.admin-overview-link > div { min-width: 0; }
+.admin-resource-icon { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; color: var(--primary); background: var(--surface-warm); border: 1px solid var(--border); border-radius: 10px; }
+.admin-overview-link p { font-size: 14px; line-height: 1.65; color: var(--muted-foreground); margin-top: 8px; }
+.admin-card-cta { display: inline-flex; align-items: center; gap: 10px; margin-top: 18px; color: var(--primary); font-size: 13px; font-weight: 600; }
+.admin-card-cta svg { width: 16px; height: 16px; }
+
+/* Business fields first; technical identifiers stay available on disclosure. */
+.admin-toolbar { display: flex; align-items: flex-end; gap: 16px; padding: 20px; background: var(--background); border: 1px solid var(--border); border-radius: 12px; }
+.admin-toolbar > div:first-child { flex: 1; max-width: 460px; min-width: 0; }
+.admin-toolbar label { margin-bottom: 7px; }
+.admin-toolbar .admin-result-count { flex: 1; color: var(--muted-foreground); font-size: 12px; padding-bottom: 12px; }
+.admin-record-list { display: grid; gap: 16px; }
+.admin-record-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.admin-record-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; min-width: 0; }
+.admin-record-identity h2 { overflow-wrap: anywhere; }
+.admin-record-action { display: flex; flex-wrap: wrap; gap: 10px; max-width: 350px; flex-shrink: 0; }
+.admin-record-action > div { width: 180px; }
+.admin-record-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px 24px; margin-top: 22px; }
+.admin-record-summary dt, .admin-detail-grid dt { color: var(--muted-foreground); font-size: 12px; margin-bottom: 5px; }
+.admin-record-summary dd { color: var(--foreground); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.admin-record-details { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); }
+.admin-record-details summary { width: fit-content; min-height: 32px; padding: 4px 0; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+.admin-record-details summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 3px; }
+.admin-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px; padding-top: 18px; }
+.admin-detail-grid dd { font-size: 13px; overflow-wrap: anywhere; }
+.admin-catalog { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.admin-catalog > strong { font-size: 13px; }
+.admin-category-list { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-category-list span { padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; background: var(--background); }
+.admin-pagination { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 4px 0; }
+.admin-pagination p { font-size: 13px; }
+.admin-pagination p span { margin-left: 14px; color: var(--muted-foreground); }
+.admin-pagination > div { display: flex; gap: 10px; }
+.admin-loading { padding: 40px 24px; background: var(--background); border: 1px solid var(--border); border-radius: 12px; color: var(--muted-foreground); }
+.admin-integrations { display: grid; gap: 24px; min-width: 0; }
+.admin-integrations > button { justify-self: start; }
+.admin-integration-record > p { margin-top: 8px; overflow-wrap: anywhere; }
+.admin-integration-record > button { margin-top: 16px; }
+
+/* Native dialogs contain editor focus without pushing records off the page. */
+.staff-portal.admin-portal dialog { width: min(780px, calc(100vw - 40px)); max-width: 780px; max-height: calc(100dvh - 48px); padding: 28px; border-radius: 16px; font-size: 14px; overscroll-behavior: contain; }
+.staff-portal.admin-portal dialog::backdrop { background: #25211f88; backdrop-filter: blur(3px); }
+.staff-portal.admin-portal dialog > div:first-child { padding-bottom: 20px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
+.staff-portal.admin-portal dialog h2 { font-size: 21px; }
+.staff-portal.admin-portal dialog[data-layout=framed] { padding: 0; overflow: hidden; }
+.staff-portal.admin-portal dialog[data-layout=framed] > div:first-child { padding: 0; margin: 0; border: 0; }
+.admin-person-picker { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-warm); }
+.admin-person-picker label:not(:first-child) { margin-top: 8px; }
+.admin-picker-help { font-size: 12px; line-height: 1.7; color: var(--muted-foreground); }
+.admin-picker-pagination { display: flex; gap: 10px; flex-wrap: wrap; }
+.admin-editor-form { display: grid; gap: 24px; }
+.admin-editor-form fieldset { min-width: 0; }
+.admin-editor-form > fieldset:is(.space-y-5, .space-y-6) > * + * { margin-top: 24px; }
+.admin-editor-form section[aria-label="Package route"] { display: grid; gap: 20px; }
+.staff-portal.admin-portal .admin-editor-form section > h3 + p { margin-top: -12px; }
+.admin-confirmation { display: grid; gap: 20px; }
+.admin-confirmation > div > p + p { margin-top: 8px; }
+.admin-editor-form .admin-form-section { display: grid; gap: 18px; padding-top: 20px; border-top: 1px solid var(--border); }
+.admin-form-section > legend { float: left; width: 100%; margin-bottom: 16px; font-size: 15px; font-weight: 700; }
+.admin-form-section > div { clear: both; }
+.admin-wide-field, .admin-editor-form .grid > div:has(textarea) { grid-column: 1 / -1; }
+.staff-portal.admin-portal :is(input, select, textarea) { font-weight: 400; }
+.admin-editor-context { padding: 14px 16px; border-radius: 8px; background: var(--surface-warm); font-weight: 600; }
+.admin-editor-context span { display: block; margin-top: 4px; color: var(--muted-foreground); font-size: 12px; font-weight: 400; }
+.admin-form-actions { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 20px; border-top: 1px solid var(--border); }
+.staff-portal.admin-portal label:has(> input[type=checkbox]) { display: flex; flex-direction: row; align-items: flex-start; gap: 12px; font-weight: 400; }
+.staff-portal.admin-portal input[type=checkbox] { width: 18px; height: 18px; min-height: 18px; padding: 0; flex-shrink: 0; margin-top: 3px; }
+
+/* Pricing and policy tables become labelled records on phones. */
+.staff-portal.admin-portal .staff-panel-head { padding: 20px 24px; }
+.staff-portal.admin-portal .staff-panel-head p { font-size: 13px; line-height: 1.6; }
+.staff-portal.admin-portal .staff-form-pad { padding: 24px; }
+.admin-table-wrap { overflow-x: auto; }
+.staff-portal.admin-portal .admin-table { width: 100%; min-width: 720px; }
+.staff-portal.admin-portal .admin-table :is(td, th) { padding: 18px 20px; font-size: 13px; line-height: 1.65; white-space: normal; vertical-align: top; overflow-wrap: normal; }
+.staff-portal.admin-portal .admin-table thead th { background: var(--surface-warm); font-size: 11px; font-weight: 600; color: var(--muted-foreground); }
+.staff-portal.admin-portal .admin-table tbody th { background: transparent; color: var(--foreground); }
+.staff-portal.admin-portal .admin-table td[data-label="Custom Trip base price"] { min-width: 240px; }
+.admin-rate-summary { font-weight: 400; white-space: normal; font-size: 12px; color: var(--muted-foreground); line-height: 1.7; margin-top: 10px; }
+.admin-rate-summary p + p { margin-top: 5px; }
+.admin-price-value { display: block; font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin-table-panel { overflow: hidden; }
+.staff-portal.admin-portal .admin-table-panel { padding: 0; }
+.admin-table-panel > div:first-child { padding: 24px; margin: 0; }
+.admin-policy-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 24px; align-items: start; }
+.admin-policy-layout > * { min-width: 0; }
+.admin-policy-summary { padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--background); }
+.admin-policy-summary h2 { margin-bottom: 18px; }
+.admin-policy-summary dl { display: grid; gap: 20px; }
+.admin-policy-summary dt { font-size: 12px; color: var(--muted-foreground); margin-bottom: 6px; }
+.admin-policy-summary dd { font-weight: 600; font-size: 15px; }
+.admin-policy-summary .admin-policy-value { font-size: 36px; line-height: 1.2; letter-spacing: -1px; }
+.admin-policy-summary .admin-policy-value span { font-size: 15px; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
+.staff-portal.admin-portal .admin-policy-note { color: var(--muted-foreground); font-size: 13px; line-height: 1.8; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
+.admin-policy-preview { padding: 16px; background: var(--surface-warm); border-radius: 9px; font-size: 14px; line-height: 1.8; }
+.admin-policy-preview strong { display: block; margin-bottom: 4px; }
+
+@media (min-width: 1280px) { .admin-overview-section:first-child .admin-overview-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .admin-policy-layout { grid-template-columns: minmax(0, 1fr); } .admin-overview-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .staff-portal.admin-portal .staff-content { padding: 24px 16px 40px; }
+  .staff-portal.admin-portal .staff-content > * + :not(dialog) { margin-top: 20px; }
+  .staff-portal.admin-portal .staff-page-heading { align-items: stretch; }
+  .staff-portal.admin-portal .staff-page-heading > :is(a, button) { width: 100%; }
+  .staff-portal.admin-portal :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { font-size: 16px; }
+  .admin-overview { gap: 28px; }
+  .admin-overview-link { padding: 20px; gap: 14px; }
+  .admin-resource-icon { width: 38px; height: 38px; }
+  .admin-toolbar { flex-wrap: wrap; padding: 16px; gap: 12px; }
+  .admin-toolbar > div:first-child { flex: 1 1 100%; max-width: none; }
+  .admin-toolbar .admin-result-count { padding-bottom: 0; }
+  .staff-portal.admin-portal .admin-card { padding: 20px; }
+  .admin-record-header { flex-direction: column; gap: 18px; }
+  .admin-record-action { width: 100%; max-width: none; }
+  .admin-record-action > :is(button, div) { flex: 1 1 130px; width: auto; }
+  .admin-record-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .admin-detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .admin-pagination { flex-direction: column; align-items: stretch; }
+  .admin-pagination > div > * { flex: 1; }
+  .staff-portal.admin-portal dialog { width: calc(100vw - 16px); padding: 20px; max-height: calc(100dvh - 16px); border-radius: 12px; }
+  .admin-editor-form .sm\:grid-cols-2 { grid-template-columns: minmax(0, 1fr); }
+  .admin-form-actions > * { flex: 1 1 140px; }
+  .staff-portal.admin-portal .staff-form-pad, .staff-portal.admin-portal .staff-panel-head, .admin-policy-summary { padding: 20px; }
+  .staff-portal.admin-portal .admin-table-panel { padding: 0; }
+  .admin-table-panel > div:first-child { padding: 20px; }
+  .admin-table-wrap { overflow: visible; }
+  .staff-portal.admin-portal .admin-table { min-width: 0; }
+  .admin-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .admin-table tbody { display: block; }
+  .admin-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; padding: 20px; border-top: 1px solid var(--border); }
+  .staff-portal.admin-portal .admin-table tbody :is(th, td) { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; width: auto; padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .admin-table tbody :is(th, td)::before { content: attr(data-label); font-size: 11px; font-weight: 500; color: var(--muted-foreground); }
+  .admin-table tbody :is(th, td)[data-label="Custom Trip base price"], .admin-table td[data-label="Payment cutoff"], .admin-table td[data-label="Action"] { grid-column: 1 / -1; }
+  .admin-table td[data-label="Action"] > button { width: 100%; }
+  .admin-table td[data-label="Action"]::before { display: none; }
+  .staff-portal.admin-portal .admin-table td[data-label="Custom Trip base price"] { min-width: 0; }
+  .admin-table .staff-badge { white-space: normal; }
+}

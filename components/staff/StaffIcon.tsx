@@ -13,6 +13,10 @@ const paths: Record<string, string> = {
   logout: "M9 3H4v18h5 M10 12h11 M17 8l4 4-4 4",
   search: "M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0 M15 15l6 6",
   arrow: "M5 12h14 M13 6l6 6-6 6",
+  menu: "M4 7h16 M4 12h16 M4 17h16",
+  close: "M6 6l12 12 M18 6L6 18",
+  "chevron-down": "M6 9l6 6 6-6",
+  "chevron-right": "M9 6l6 6-6 6",
 };
 
 export default function StaffIcon({ name, style }: { name: string; style?: CSSProperties }) {

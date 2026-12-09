@@ -28,7 +28,42 @@ idle and prevents dismissal while a request is in progress. On close, focus
 returns to the Pricing header. Loading, empty, error and recovery states are
 provided by the workspace.
 
-## Verification
+## Custom Trip rate cards
+
+Each vehicle category has a separately configured Custom Trip base price,
+minimum fare, included kilometres, included reserved minutes, excess kilometre
+rate and excess hourly rate. All five additional tariff fields must be provided
+together. The Admin form requires a complete tariff and a separate Tour Package
+vehicle surcharge. New configurations are saved inactive and require the existing
+activation confirmation. No example amounts are installed as operating rates.
+
+The baseline is the greater of the minimum fare and base price plus excess
+distance and time charges. Reserved time covers departure through return,
+including stops and waiting. Excess time is prorated by the minute. Charge lines
+are rounded half up to centavos. Rates apply to the category rather than an
+individual plate, driver or fuel type. Passenger count remains a capacity and
+availability input and does not multiply the vehicle price.
+
+Legacy configurations remain in history and retain their existing package
+surcharge through the previous base rate. They are marked as missing Custom Trip
+rates, and new Custom Trip quotations require a complete replacement rate card.
+Previously issued quotes and accepted bookings retain their saved prices.
+Changing the Custom Trip base price does not change the separate package vehicle
+surcharge. Adjustment percentage bounds are retained for future pricing work;
+this baseline applies no demand adjustment.
+
+Customers see the server calculation in quotation review and booking details.
+Trips exceeding 24 hours require Staff quotation. Tolls, parking and separately
+agreed charges are excluded from the displayed trip service total. The system
+does not calculate or collect those extras automatically.
+
+Deploy the backend migration `202612100001_custom_trip_rate_cards` before the
+dependent frontend. An Admin must enter approved rates for each active category,
+review the package surcharge and confirm activation before accepting new Custom
+Trip quotations. Tests, lint, type checks, build, migration execution and browser
+verification for these rate-card changes are not run.
+
+## Earlier verification
 
 Backend switch authorization remains enforced by the Admin route and the
 transaction-level operator check. Authored coverage includes stale confirmations,

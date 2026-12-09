@@ -52,7 +52,7 @@ When adding or materially changing a shared component:
 
 ### Online booking notice
 
-Custom Trip and Tour Package forms load the backend booking advance policy through `useBookingAdvancePolicy`. `BookingAdvanceNotice` is a booking-feature composition of the existing Alert and Button, not a new global UI component. Calendars use the server-provided earliest departure date. Online customer date/time selections use Asia/Manila; staff face-to-face scheduling remains unchanged. Missing policy settings block progression and provide a retry without discarding the draft. Quote requests refresh the policy, and policy rejection responses discard only the invalid quote and return the customer to date selection.
+Custom Trip and Tour Package forms load the backend booking advance policy through `useBookingAdvancePolicy`. `BookingAdvanceNotice` is a booking-feature composition of the existing Alert and Button, not a new global UI component. Calendars use the server-provided earliest departure date. Online customer date/time selections use Asia/Manila; staff face-to-face scheduling remains unchanged. Missing policy settings block progression and provide a retry without discarding the draft. The server validates the current policy on quote and submission requests. Policy rejection responses discard the invalid quote and return the customer to date selection.
 
 Administrators manage the policy at `/admin/booking-policy` through existing PageHeading, Panel, Input, Button and Alert components. Concurrent edits reload the saved policy instead of overwriting it. Payment deadlines are independent.
 
@@ -71,7 +71,24 @@ Reuse `TripDatePicker` for all date fields. Booking consumers opt into `shortcut
 - Arrow keys navigate suggestions, Enter selects, Escape closes, and Tab leaves the field. Loading, empty, selected, unavailable, and rate-limit messages are announced through a status region.
 - Production search uses `/api/locations/autocomplete`, which forwards to the backend. Provider credentials stay on the backend.
 - `/component-showcase` includes a working example with a local search adapter for suggestions, a slow response, no results, service errors, and rate limits. Example place IDs are never used in the booking flow.
-- `TripQuoteSummary` is specific to the Custom Trip flow. Shared buttons, alerts, inputs, and cards retain their existing APIs.
+- Tour Package pickup uses this same search control. Editing a selected address clears its place ID and requires another suggestion selection. The selected address is saved as a requested pickup / drop-off meeting point in booking notes. It does not alter the backend's fixed package itinerary or add transfer-distance pricing.
+- `TripQuoteSummary` is reused by Custom Trip and Tour Package booking. Shared buttons, alerts, inputs, and cards retain their existing APIs.
+
+### Booking review and payment
+
+- Both forms use `BookingProgress`, `TripDetailsStep`, `TripReviewStep` and `TripQuoteSummary` in a centered `max-w-3xl` form. Packages derive estimated return from their duration and show a fixed itinerary separately from the requested meeting point.
+- `useLiveQuote` waits 600 ms after a valid request snapshot changes. It aborts obsolete requests, ignores late results, hides prices that do not match the current draft and refreshes expired quotes. Quoting keeps the fields interactive. Errors provide an explicit retry. Quote updates pause during submission and uncertain-result recovery so the original quote and idempotency key remain available.
+- The quote card reserves space for its price and route metrics. Amounts use tabular numerals. Customers confirm the current quote before choosing Proceed to payment. A changed quote requires confirmation again.
+- The created booking determines whether checkout is available. Payment review blocks checkout. The checkout confirmation repeats the total and explains the test environment before opening PayMongo. Checkout requests have a timeout and retain conservative reload recovery after an uncertain response.
+- The hosted checkout return route redirects to the booking details with a presentation flag. `PaymentResultDialog` displays server-recorded paid, pending, failed, refunded or unavailable states. Returning from checkout does not mark a booking paid. Pending and unavailable results offer a read-only status check.
+- `Dialog` is exported from `components/ui`. It uses native modal focus containment, a labelled heading, Escape and a visible Close control, viewport-constrained scrolling and focus restoration. A pending command can temporarily disable dismissal.
+- `TripTimePicker` opens this dialog with a radial clock, separate hour/minute modes, AM/PM, exact numeric input and Apply/Cancel. Clock controls support arrow-key focus movement. Editing stays local until Apply. Time changes do not animate.
+- `BookingStatusBadge` uses informational tokens for active trip states, success for paid/completed, warning for pending/review, danger for failed/rejected/blocked, and neutral for cancelled/expired/unknown. Every pill includes a text label.
+- `RouteMap` uses Leaflet and OpenStreetMap tiles with attribution. It shows numbered stop locations on custom review, package itinerary and booking details, including dispatched bookings. It does not claim live tracking or road routing. Ordered stop text remains available when map loading fails.
+- `/component-showcase` includes the real clock, quotation states, customer status pills and dialog through `BookingFlowShowcase`.
+- `TripPricingBreakdown` is a booking-feature composition reused by the quote panel and booking details. It displays the server's base price, included allowances, excess distance/time charges, minimum-fare adjustment and service total. The showcase uses explicitly labelled illustrative rates. The Admin pricing workspace reuses its existing fields, cards and activation dialog for complete per-category rate cards and a separate package surcharge. See `ADMIN_PRICING.md` for rollout requirements.
+
+Verification for these changes: tests, lint, type checks and production build are not run. Run the focused booking tests and application checks before merge, then verify both booking flows and hosted checkout return at desktop and mobile widths.
 
 ## Pull request expectations
 

@@ -1,3 +1,5 @@
+import type { TripLocation } from "@/lib/bookings/types";
+
 export type TourPackageStop = {
   sequenceNumber: number;
   stopType: string;
@@ -30,13 +32,14 @@ export type BookingDraft = {
   travelDate: string;
   preferredStartTime: string;
   pickupLocation: string;
+  pickupPlace: TripLocation | null;
   specialRequests: string;
   passengerCount: number | null;
   vehicleTypeId: string;
 };
 
 export type BookingErrors = Record<string, string>;
-export type BookingWizardStep = "customize" | "review" | "submitted";
+export type BookingWizardStep = "customize" | "route" | "review" | "submitted";
 
 export type BookingQuote = {
   quoteId: string;
@@ -57,6 +60,7 @@ export function createEmptyBookingDraft(): BookingDraft {
     travelDate: "",
     preferredStartTime: "",
     pickupLocation: "",
+    pickupPlace: null,
     specialRequests: "",
     passengerCount: 1,
     vehicleTypeId: "",

@@ -50,7 +50,7 @@ export default function TripRouteStep({ draft, errors, onChange }: {
                       onChange={(event) => updateStop({ ...stop, activity: event.target.value })} />
                   </TripField>
                   <TripField id={`${stop.id}-minutes`} label="Duration (optional)" error={errors[`${stop.id}-minutes`]}>
-                    <input id={`${stop.id}-minutes`} type="number" min={0} step={1} inputMode="numeric"
+                    <input id={`${stop.id}-minutes`} type="number" min={0} max={1440} step={1} inputMode="numeric"
                       value={stop.plannedStopMinutes ?? ""} className={tripInputClass}
                       placeholder="Minutes"
                       aria-invalid={Boolean(errors[`${stop.id}-minutes`])}

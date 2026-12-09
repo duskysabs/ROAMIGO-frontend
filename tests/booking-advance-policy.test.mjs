@@ -37,10 +37,17 @@ test('Custom Trip eligibility uses server policy despite a device clock far in t
 });
 
 test('Tour Package dates share the same earliest day without resetting other preferences', () => {
-  const draft = { travelDate: '2026-12-06', preferredStartTime: '00:00', passengerCount: 2, vehicleTypeId: 'van', pickupLocation: 'Synthetic pickup', specialRequests: 'Keep these notes' };
+  const draft = { travelDate: '2026-12-06', preferredStartTime: '00:00', passengerCount: 2, vehicleTypeId: 'van', pickupLocation: 'Synthetic pickup', pickupPlace: { placeId: 'synthetic-pickup', formattedAddress: 'Synthetic pickup' }, specialRequests: 'Keep these notes' };
   assert.deepEqual(validateBookingDetails(draft, vehicleTypes, Date.parse('2099-01-01'), policy), {});
   assert.match(validateBookingDetails({ ...draft, travelDate: '2026-12-05' }, vehicleTypes, 0, policy).travelDate, /2026-12-06/);
   assert.equal(draft.specialRequests, 'Keep these notes');
+});
+
+test('package pickup requires a selected suggestion that still matches the field', () => {
+  const draft = { travelDate: '2026-12-06', preferredStartTime: '08:00', passengerCount: 2, vehicleTypeId: 'van', pickupLocation: 'Synthetic pickup', pickupPlace: null, specialRequests: '' };
+  assert.match(validateBookingDetails(draft, vehicleTypes, 0, policy).pickupLocation, /suggestions/);
+  assert.match(validateBookingDetails({ ...draft, pickupPlace: { placeId: 'selected', formattedAddress: 'Old address' } }, vehicleTypes, 0, policy).pickupLocation, /suggestions/);
+  assert.equal(validateBookingDetails({ ...draft, pickupPlace: { placeId: 'selected', formattedAddress: 'Synthetic pickup' } }, vehicleTypes, 0, policy).pickupLocation, undefined);
 });
 
 test('online date-time serialization is explicitly Manila time', () => {

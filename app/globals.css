@@ -20,6 +20,9 @@
   --danger: #b42318;
   --danger-surface: #fef3f2;
   --danger-border: #fecdca;
+  --info: #175cd3;
+  --info-surface: #eff8ff;
+  --info-border: #b2ddff;
 }
 
 @theme inline {
@@ -40,6 +43,9 @@
   --color-danger: var(--danger);
   --color-danger-surface: var(--danger-surface);
   --color-danger-border: var(--danger-border);
+  --color-info: var(--info);
+  --color-info-surface: var(--info-surface);
+  --color-info-border: var(--info-border);
 }
 
 body {
@@ -51,4 +57,18 @@ body {
 ::selection {
   background: #b3382c;
   color: #ffffff;
+}
+
+.booking-map-marker span {
+  display: flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--background);
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 700;
+  box-shadow: 0 1px 5px #0004;
 }

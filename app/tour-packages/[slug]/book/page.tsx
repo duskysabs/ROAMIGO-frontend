@@ -66,6 +66,11 @@ export default async function TourPackageBookPage({
 
   return (
     <main className="flex-1 bg-gradient-to-br from-surface-warm via-background to-background px-4 py-8 sm:px-8 sm:py-10">
+      <header className="mx-auto mb-7 max-w-3xl">
+        <p className="text-sm font-semibold uppercase tracking-wider text-primary">Tour Packages</p>
+        <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Book {tourPackage.name}</h1>
+        <p className="mt-3 max-w-2xl text-muted-foreground">Choose your schedule, group and requested pickup / drop-off location.</p>
+      </header>
       <BookingWizard tourPackage={tourPackage} vehicleTypes={vehicleTypes} />
     </main>
   );

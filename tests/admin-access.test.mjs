@@ -39,13 +39,13 @@ test("only known sections and relative backend paths are configured", () => {
   }
 });
 let counter = 0;
-async function harness(session, body, origin = "https://roamigo.example", resource = "staff") {
+async function harness(session, body, origin = "https://roamigo.example", resource = "staff", responseBody = []) {
   const mockUrl = url([
     "export const state = { calls: [] };",
     "export class BackendRequestError extends Error { constructor(message,status,body){super(message);this.status=status;this.body=body;} }",
     "export const getSessionState = async () => (" + JSON.stringify(session) + ");",
     "export const getAccessToken = async () => 'synthetic-token';",
-    "export const backendRequest = async (...args) => { state.calls.push(args); return []; };",
+    "export const backendRequest = async (...args) => { state.calls.push(args); return " + JSON.stringify(responseBody) + "; };",
     "export const NextResponse = { json: (...args) => Response.json(...args) };",
     "export const instance = " + (++counter) + ";",
   ].join("\n"));
@@ -94,6 +94,19 @@ test("valid Admin read forwards the server token to the known endpoint", async (
   assert.equal(result.calls[0][1].headers.Authorization, "Bearer synthetic-token");
 });
 
+test("Admin category choices include categories without vehicles and inactive categories", async () => {
+  const categories = [
+    { id: "11111111-1111-4111-8111-111111111111", vehicleType: "SUV", isActive: true },
+    { id: "22222222-2222-4222-8222-222222222222", vehicleType: "MINIBUS", isActive: false },
+  ];
+  const result = await harness({ status: "authenticated", user: { role: "ADMIN" } }, undefined, undefined, "vehicle-types", categories);
+  assert.equal(result.response.status, 200);
+  assert.equal(result.calls[0][0], "admin/vehicle-types");
+  assert.deepEqual(await result.response.json(), categories.map(row => ({ id: row.id, name: row.vehicleType, isActive: row.isActive })));
+  const invalid = await harness({ status: "authenticated", user: { role: "ADMIN" } }, undefined, undefined, "vehicle-types", [{ id: "broken" }]);
+  assert.equal(invalid.response.status, 502);
+});
+
 test("pricing switches require explicit confirmation and a bounded unique set of UUIDs", async () => {
   const session = { status: "authenticated", user: { role: "ADMIN" } };
   const id = "11111111-1111-4111-8111-111111111111";
@@ -110,6 +123,18 @@ test("pricing switches require explicit confirmation and a bounded unique set of
   assert.equal(valid.response.status, 201);
   assert.equal(valid.calls[0][0], `admin/pricing-configurations/${id}/switch`);
   assert.deepEqual(JSON.parse(valid.calls[0][1].body), { expectedActiveIds: [previous] });
+});
+
+test('pricing creation allows complete category tariffs and rejects partial or invalid rate cards', async () => {
+  const session = { status: 'authenticated', user: { role: 'ADMIN' } };
+  const values = { vehicleTypeId: '11111111-1111-4111-8111-111111111111', baseRate: 2500, minimumFare: 2500, includedDistanceKm: 40, includedMinutes: 240, ratePerKm: 25, ratePerHour: 200, packageVehicleSurcharge: 300, minAdjustmentPct: 0, maxAdjustmentPct: 0, effectiveFrom: '2099-01-01T00:00:00Z' };
+  const valid = await harness(session, { operation: 'create', values }, undefined, 'pricing');
+  assert.equal(valid.response.status, 201);
+  assert.equal(JSON.parse(valid.calls[0][1].body).packageVehicleSurcharge, 300);
+  for (const changed of [{ includedMinutes: 1441 }, { ratePerKm: -1 }, { minimumFare: 0 }, { ratePerHour: '200' }, { ratePerHour: undefined }, { baseRate: 0.001 }]) {
+    const result = await harness(session, { operation: 'create', values: { ...values, ...changed } }, undefined, 'pricing');
+    assert.equal(result.response.status, 400); assert.equal(result.calls.length, 0);
+  }
 });
 
 

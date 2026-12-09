@@ -24,17 +24,20 @@ export default function ResetPasswordForm() {
     const hadCredentials = Boolean(window.location.hash || window.location.search);
     const inspected = inspectRecoveryFragment(window.location.hash);
     credential.current = inspected.credential;
-    setDiagnostic(inspected.code);
-    if (!window.location.hash && window.location.search) setDiagnostic(new URLSearchParams(window.location.search).has("code") ? "LINK_PKCE_CODE_UNSUPPORTED" : "LINK_QUERY_ONLY");
+    const initialDiagnostic = !window.location.hash && window.location.search
+      ? new URLSearchParams(window.location.search).has("code") ? "LINK_PKCE_CODE_UNSUPPORTED" : "LINK_QUERY_ONLY"
+      : inspected.code;
     const linkParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    if (linkParams.has("error") || linkParams.has("error_code")) setError("The email provider could not verify this link. It may have expired or already been opened. Request a new reset email.");
-    else if (hadCredentials && !credential.current) setError("This reset link is incomplete or unsupported. Open the newest reset email and use its Reset password link.");
+    const initialError = linkParams.has("error") || linkParams.has("error_code")
+      ? "The email provider could not verify this link. It may have expired or already been opened. Request a new reset email."
+      : hadCredentials && !credential.current ? "This reset link is incomplete or unsupported. Open the newest reset email and use its Reset password link." : "";
     if (window.location.hash || window.location.search) window.history.replaceState(window.history.state, "", window.location.pathname);
     if (hadCredentials) {
       // Do not reuse a previous account's recovery cookie when opening a different email link.
       void recoveryRequest("cancel", {}).then(result => {
         setPhase(result.ok && credential.current ? "confirm" : "invalid");
-        if (!result.ok) { setError(result.message); setDiagnostic(`COOKIE_CLEAR_HTTP_${result.status}`); }
+        setError(result.ok ? initialError : result.message);
+        setDiagnostic(result.ok ? initialDiagnostic : `COOKIE_CLEAR_HTTP_${result.status}`);
       }).catch(() => { setPhase("invalid"); setError("Reopen the reset link from your email and try again."); });
       return;
     }

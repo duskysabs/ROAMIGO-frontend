@@ -232,13 +232,36 @@ test('reset page scrubs the default email fragment and waits for explicit verifi
   const h = await formHarness('../components/auth/ResetPasswordForm.tsx');
   h.render();
   h.state.effects[0]();
+  assert.equal(h.state.values[0], 'loading');
+  assert.equal(h.state.values[2], '');
+  assert.equal(h.state.values[3], '');
   await Promise.resolve();
   assert.deepEqual(history[0], [null, '', '/auth/reset-password']);
   assert.deepEqual(h.state.calls, [{ action: 'cancel', body: {} }]);
   assert.equal(h.state.values[0], 'confirm');
+  assert.equal(h.state.values[3], 'LINK_SESSION_READY');
   await nodes(h.render()).find(node => node.props?.children === 'Continue to reset password').props.onClick();
   assert.deepEqual(h.state.calls[1], { action: 'verify', body: { accessToken: 'synthetic.payload.signature', refreshToken: 'synthetic-refresh' } });
   assert.equal(h.state.values[0], 'password');
+});
+
+test('invalid-link initialization updates state only after the recovery-cookie response', async t => {
+  const previous = globalThis.window;
+  t.after(() => { globalThis.window = previous; });
+  const history = [];
+  globalThis.window = { location: { pathname: '/auth/reset-password', search: '', hash: '#type=recovery&access_token=invalid' }, history: { state: null, replaceState: (...args) => history.push(args) } };
+  const h = await formHarness('../components/auth/ResetPasswordForm.tsx');
+  h.render();
+  h.state.effects[0]();
+  assert.deepEqual(history[0], [null, '', '/auth/reset-password']);
+  assert.equal(h.state.values[0], 'loading');
+  assert.equal(h.state.values[2], '');
+  assert.equal(h.state.values[3], '');
+  await Promise.resolve();
+  assert.equal(h.state.values[0], 'invalid');
+  assert.match(h.state.values[2], /incomplete or unsupported/);
+  assert.equal(h.state.values[3], 'LINK_INVALID_ACCESS_TOKEN');
+  assert.deepEqual(h.state.calls, [{ action: 'cancel', body: {} }]);
 });
 
 test('invalid reset links show a single actionable alert rather than competing messages', async () => {

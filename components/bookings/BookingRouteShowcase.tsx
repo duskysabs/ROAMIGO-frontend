@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Button from "@/components/ui/button";
-import { createEmptyTripDraft, createTripStop, type TripLocation } from "@/lib/bookings/types";
+import { createEmptyTripDraft, createTripStop, type CustomTripDraft, type TripLocation } from "@/lib/bookings/types";
 import { draftMapPins } from "@/lib/bookings/route-map";
 import TripRouteStep from "./TripRouteStep";
 import BookingMapPreview from "./BookingMapPreview";
@@ -12,7 +12,7 @@ const locations: TripLocation[] = [
   { placeId: "demo-stop", locationName: "Example Cebu attraction", formattedAddress: "Example Cebu attraction, Cebu City, Cebu, Philippines (illustrative)", latitude: 10.32, longitude: 123.89, serviceArea: "CEBU_PH" },
   { placeId: "demo-dropoff", locationName: "Example final destination", formattedAddress: "Example final destination, Cebu City, Cebu, Philippines (illustrative)", latitude: 10.33, longitude: 123.9, serviceArea: "CEBU_PH" },
 ];
-function initialDraft() {
+function initialDraft(): CustomTripDraft {
   const selected = (id: string, location: TripLocation) => ({ ...createTripStop(id), location, searchText: location.formattedAddress });
   return { ...createEmptyTripDraft(), pickup: selected("demo-pickup", locations[0]),
     additionalStops: [selected("demo-stop", locations[1])], dropoff: selected("demo-dropoff", locations[2]) };

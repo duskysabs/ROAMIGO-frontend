@@ -27,7 +27,7 @@ export function parseRoadGeometry(value: unknown): RoadGeometry | null {
   return null;
 }
 
-export function validRouteMetrics(value: unknown): value is RouteMetrics {
+export function validRouteMetrics(value: unknown): value is RouteMetrics & Record<string, unknown> {
   return record(value) && typeof value.totalDistanceKm === "string" && value.totalDistanceKm.trim() !== "" &&
     Number.isFinite(Number(value.totalDistanceKm)) && Number(value.totalDistanceKm) >= 0 &&
     typeof value.estimatedDurationMinutes === "number" && Number.isSafeInteger(value.estimatedDurationMinutes) && value.estimatedDurationMinutes >= 0;

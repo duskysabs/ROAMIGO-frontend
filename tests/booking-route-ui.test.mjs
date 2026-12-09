@@ -29,6 +29,7 @@ async function harness(path, imports = {}) {
     '@/components/ui/button': mockUrl, '@/components/ui/input': mockUrl, '@/components/ui/card': mockUrl,
     '@/components/ui/alert': mockUrl, './TripField': mockUrl, './LocationField': mockUrl,
     './RouteLocationIcon': mockUrl, './BookingMapCanvas': mockUrl, './BookingMapDialog': mockUrl,
+    './TripRouteStep': mockUrl, './BookingMapPreview': mockUrl,
     '@/lib/bookings/integration': mockUrl, '@/lib/bookings/route-map': mapUrl,
     '@/lib/bookings/types': typesUrl, '@/lib/bookings/display': displayUrl,
     '@/lib/bookings/advance-policy': policyUrl, ...imports,
@@ -39,6 +40,22 @@ async function harness(path, imports = {}) {
 }
 const location = { placeId: 'synthetic', locationName: 'Example hotel', formattedAddress: 'Example hotel, a deliberately long street address, Cebu City, Cebu, Philippines', latitude: 10.3, longitude: 123.9, serviceArea: 'CEBU_PH' };
 const stop = id => ({ id, searchText: location.formattedAddress, location, activity: '', plannedStopMinutes: null });
+
+test('route showcase accepts clearing an initially selected location and adding an empty stop', async () => {
+  const h = await harness('../components/bookings/BookingRouteShowcase.tsx');
+  const before = nodes(h.render({})).find(node => node.props?.draft);
+  assert.ok(before.props.draft.pickup.location);
+  const draft = { ...before.props.draft,
+    pickup: { ...before.props.draft.pickup, location: null, searchText: '' },
+    additionalStops: [...before.props.draft.additionalStops, { ...stop('new-stop'), location: null, searchText: '' }],
+  };
+  before.props.onChange(draft);
+  const after = nodes(h.render({})).find(node => node.props?.draft);
+  assert.equal(after.props.draft.pickup.location, null);
+  assert.equal(after.props.draft.additionalStops.at(-1).location, null);
+  nodes(h.render({})).find(node => node.props?.children === 'Reset example').props.onClick();
+  assert.ok(nodes(h.render({})).find(node => node.props?.draft).props.draft.pickup.location);
+});
 
 test('selected address wraps in full and Change location returns to the search field', async t => {
   const original = globalThis.requestAnimationFrame;

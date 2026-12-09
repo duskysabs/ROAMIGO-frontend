@@ -5,7 +5,10 @@ import type { OperatorBookingContext } from "@/lib/staff/face-to-face";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/button";
 import Alert from "@/components/ui/alert";
-import { buildTripRequest, isRoutePreview, isTripQuote, isSubmittedTrip, tripPlaceIds, tripRequest, TripRequestError, type RoutePreview, type TripQuote } from "@/lib/bookings/integration";
+import { buildTripRequest, isTripQuote, isSubmittedTrip, tripPlaceIds, tripRequest, TripRequestError, type TripQuote } from "@/lib/bookings/integration";
+import { draftMapPins, isCebuLocation, parseQuotedMapRoute, routeMapPins, routeMatches, type MapRoute } from "@/lib/bookings/route-map";
+import BookingMapPreview from "./BookingMapPreview";
+import { useRoutePreview } from "./useRoutePreview";
 import { saveLoginDraft, takeLoginDraft } from "@/lib/bookings/draft-storage";
 import { createEmptyTripDraft, type CustomTripDraft, type TripErrors, type TripStep, type VehicleTypeOption } from "@/lib/bookings/types";
 import { validateTripDetails, validateTripRoute } from "@/lib/bookings/validation";
@@ -18,7 +21,7 @@ import { useBookingAdvancePolicy } from "./useBookingAdvancePolicy";
 
 const steps = [
   { id: "details", label: "Trip Details", description: "Choose your schedule and group size." },
-  { id: "route", label: "Route and Stops", description: "Tell us where you would like to go." },
+  { id: "route", label: "Route and Stops", description: "Search for a hotel, airport, attraction or address in Cebu. Choose each location from the suggestions." },
   { id: "review", label: "Review Your Trip", description: "Check your route and request a quotation before submitting." },
 ] as const;
 
@@ -28,7 +31,7 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
   const [step, setStep] = useState<TripStep>("details");
   const [draft, setDraft] = useState<CustomTripDraft>(createEmptyTripDraft);
   const [errors, setErrors] = useState<TripErrors>({});
-  const [route, setRoute] = useState<RoutePreview | null>(null);
+  const [reviewRoute, setReviewRoute] = useState<MapRoute | null>(null);
   const [quote, setQuote] = useState<TripQuote | null>(null);
   const [busy, setBusy] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
@@ -41,6 +44,11 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
   const errorSummary = useRef<HTMLDivElement>(null);
   const currentIndex = steps.findIndex((item) => item.id === step);
   const currentStep = steps[currentIndex];
+  const pins = draftMapPins(draft);
+  const ids = [draft.pickup, ...draft.additionalStops, draft.dropoff].map(stop => stop.location && isCebuLocation(stop.location) ? stop.location.placeId : "");
+  const liveRoute = useRoutePreview(ids, step !== "details");
+  const route = quote?.route && routeMatches(quote.route, ids) ? quote.route
+    : reviewRoute && routeMatches(reviewRoute, ids) ? reviewRoute : null;
 
   useEffect(() => {
     if (operator) return;
@@ -57,6 +65,12 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
     if (inFlight.current || uncertain) return;
     setErrors({}); setRequestError(null); setNeedsLogin(false);
     setQuote(null); command.current = null; setStep(next);
+  }
+
+  function updateDraft(next: CustomTripDraft) {
+    setDraft(next);
+    setQuote(null); command.current = null;
+    if (JSON.stringify(tripPlaceIds(next)) !== JSON.stringify(tripPlaceIds(draft))) setReviewRoute(null);
   }
 
   function beginRequest() {
@@ -94,12 +108,9 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
     setErrors(routeErrors);
     if (Object.keys(routeErrors).length || !beginRequest()) return;
     try {
-      const body = await tripRequest("/api/routes/preview", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ placeIds: tripPlaceIds(draft) }),
-      });
-      if (!isRoutePreview(body)) throw new Error("The route estimate could not be read. Please try again.");
-      setRoute(body); setQuote(null); command.current = null; setStep("review");
+      const validated = await liveRoute.ensure();
+      if (!validated || !routeMatches(validated, ids)) return;
+      setReviewRoute(validated); setQuote(null); command.current = null; setStep("review");
     } catch (error) { reportError(error); }
     finally { finishRequest(); }
   }
@@ -128,7 +139,10 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
         body: JSON.stringify({ ...buildTripRequest(draft, !operator), ...(operator ?? {}) }),
       });
       if (!isTripQuote(body)) throw new Error("The quotation could not be read. Please request a new quote.");
-      setQuote(body);
+      const quotedRoute = parseQuotedMapRoute(body, ids);
+      if (!quotedRoute) throw new Error("The quoted route could not be verified. Please request a new quotation.");
+      setReviewRoute(quotedRoute);
+      setQuote({ ...body, route: quotedRoute });
     } catch (error) { reportError(error); }
     finally { finishRequest(); }
   }
@@ -182,7 +196,7 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
   </div>;
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className={`mx-auto ${step === "details" ? "max-w-3xl" : "max-w-5xl"}`}>
       <ol aria-label="Trip planning steps" className="mb-7 flex items-start">
         {steps.map((item, index) => (
           <li key={item.id} aria-current={step === item.id ? "step" : undefined}
@@ -200,7 +214,7 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
       <form noValidate onSubmit={handleContinue} className="rounded-2xl border border-border bg-background p-5 sm:p-8">
           <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">{currentStep.label}</h2>
           <p className="mt-2 mb-5 text-sm leading-6 text-muted-foreground">{currentStep.description}</p>
-          {!operator && <BookingAdvanceNotice policy={notice.policy} loading={notice.loading} error={notice.error} onRetry={() => { void notice.refresh(); }} />}
+          {!operator && (step === "details" || notice.loading || Boolean(notice.error)) && <BookingAdvanceNotice policy={notice.policy} loading={notice.loading} error={notice.error} onRetry={() => { void notice.refresh(); }} />}
           {Object.keys(errors).length > 0 && (
             <div ref={errorSummary} tabIndex={-1} role="alert" className="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 focus:outline-2 focus:outline-red-800">
               Please correct the marked fields before continuing.
@@ -208,9 +222,12 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
           )}
           <fieldset disabled={busy || notice.blocked} className="min-w-0">
             <legend className="sr-only">{currentStep.label}</legend>
-            {step === "details" && <TripDetailsStep draft={draft} errors={errors} vehicleTypes={vehicleTypes} onChange={setDraft} minimumDepartureDate={notice.policy?.earliestDepartureDate} />}
-            {step === "route" && <TripRouteStep draft={draft} errors={errors} onChange={setDraft} />}
-            {step === "review" && <TripReviewStep draft={draft} vehicleTypes={vehicleTypes} onEdit={changeStep} disabled={busy || uncertain} useManilaTime={!operator} />}
+            {step === "details" && <TripDetailsStep draft={draft} errors={errors} vehicleTypes={vehicleTypes} onChange={updateDraft} minimumDepartureDate={notice.policy?.earliestDepartureDate} />}
+            {step === "route" && <TripRouteStep draft={draft} errors={errors} onChange={updateDraft} map={<BookingMapPreview pins={liveRoute.route ? routeMapPins(liveRoute.route) : pins} route={liveRoute.route} phase={liveRoute.phase} message={liveRoute.message} onRetry={() => { void liveRoute.retry(); }} />} />}
+            {step === "review" && <div className="grid items-start gap-6 lg:grid-cols-2">
+              <TripReviewStep draft={draft} vehicleTypes={vehicleTypes} onEdit={changeStep} disabled={busy || uncertain} useManilaTime={!operator} />
+              <BookingMapPreview pins={route ? routeMapPins(route) : pins} route={route} phase={route ? "ready" : liveRoute.phase} message={liveRoute.message} quoted={Boolean(quote)} />
+            </div>}
           </fieldset>
           {step === "review" && route && <TripQuoteSummary operatorMode={Boolean(operator)} route={route} quote={quote} busy={busy || (notice.blocked && !uncertain)} uncertain={uncertain} onQuote={requestQuote} onSubmit={submitBooking} />}
           {requestError && <Alert variant="danger" className="mt-5">{requestError}</Alert>}

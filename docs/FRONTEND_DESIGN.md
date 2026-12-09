@@ -108,6 +108,10 @@ Reuse `TripDatePicker` for all date fields. Booking consumers opt into `shortcut
 - Run the repository lint and build commands before merge.
 - Avoid mixing a broad redesign with unrelated feature work.
 
+## Password recovery
+
+Authentication recovery reuses existing Alert, Button, Card, FormField, Input and PasswordInput components. RecoveryPanel is an auth-feature composition, not a new global component. Forgot password links are available from the shared customer/staff login form. The public request page uses a generic confirmation; the reset page distinguishes explicit link verification, new-password entry, success, invalid/expired links and uncertain updates. Controls remain labelled and keyboard accessible. No new global UI APIs or tokens are introduced. See `docs/PASSWORD_RECOVERY.md` for required Supabase setup, security boundaries and unexecuted checks.
+
 ## Operations navigation
 
 Administration, Booking and Accounting use the feature-level `OperationsShell` with labelled sidebar groups, the existing Staff icon set and mobile navigation behavior. Reuse this shell for operational pages instead of adding workspace-switch links or a separate sidebar. Keep server access checks and feature-specific data providers in their existing layouts. See `docs/OPERATIONS_WORKSPACE.md` for role and verification details.

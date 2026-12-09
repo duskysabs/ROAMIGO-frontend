@@ -4,6 +4,7 @@ export type TripLocation = {
   formattedAddress: string;
   latitude: number;
   longitude: number;
+  serviceArea?: "CEBU_PH";
 };
 
 export type TripStopDraft = {

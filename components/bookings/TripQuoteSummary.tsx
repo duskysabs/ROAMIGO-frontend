@@ -35,7 +35,7 @@ export default function TripQuoteSummary({ route, quote, busy, uncertain, onQuot
         <div className="border-t border-border pt-4">
           <p className="text-sm text-muted-foreground">Quoted trip price</p>
           <p className="mt-1 text-2xl font-bold">{formatCurrency(Number(quote.finalQuotedPrice))}</p>
-          <p className="mt-2 text-sm text-muted-foreground">Valid until {new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(quote.expiresAt))}</p>
+          <p className="mt-2 text-base text-muted-foreground">Valid until {new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Manila", hour12: true }).format(new Date(quote.expiresAt))} (Philippine time, UTC+8)</p>
         </div>
         {expired && !uncertain && <Alert variant="warning">This quote has expired. Request a fresh quote before submitting.</Alert>}
       </>}

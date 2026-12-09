@@ -58,7 +58,33 @@ Administrators manage the policy at `/admin/booking-policy` through existing Pag
 
 The customer notice uses the shared informational Alert with a short advance-notice message and a separately labelled, human-readable earliest departure. Philippine time is explained once. Departure and return inputs are grouped with existing Card components. The booking notice ready, loading and unavailable states are available in `/component-showcase`, including a working retry example. No global component APIs or design tokens were changed.
 
+In Custom Trip, the normal advance-notice reminder is shown only on Trip Details. Loading and policy-unavailable messages remain visible on later steps when they affect progression. Policy rejection messages still return the customer to date selection without discarding route or passenger details.
+
 Verification for this feature: automated tests, lint, type checks, builds and browser validation have not been run.
+
+### Route map preview
+
+`BookingMapPreview`, `BookingMapCanvas` and `useRoutePreview` are booking-feature components, not a second global design system. They reuse Card, Alert and Button without changing those APIs. Route and review steps use `max-w-5xl`, with slightly more width given to location fields beside the map on desktop and above it on mobile; Trip Details stays compact. The preview stays in normal page flow, not sticky positioning. Autocomplete suggestions remain above the isolated map stacking context. The embedded map uses a bounded 256px height on mobile and 288px on larger screens. Duplicate address details are available through a native expandable section rather than an always-expanded list.
+
+Only verified locations become pins. Pickup uses an outlined location icon, drop-off uses a flag and intermediate stops stay numbered. Form icons and map glyphs share the booking-feature `route-icons.ts` definitions through `RouteLocationIcon` and safe DOM marker construction. Map markers use an anchored pin silhouette, with a text legend and full accessible location labels. These examples appear in the existing booking map showcase. No globally shared icon APIs are changed. Road geometry and metrics come from the same backend response. Editing ordered location IDs immediately hides stale route data; requests are debounced, cancelled and version guarded. Review uses the normalized route returned with the quotation, not an independently recalculated line. Map or tile failure does not block backend route validation or discard form values.
+
+The map is draggable immediately with pinch zoom and keyboard controls. Mouse-wheel zoom stays disabled so desktop page scrolling is not captured. Lock map disables pointer panning and touch zoom for customers who prefer to scroll through the map area; Unlock map restores them. Leaflet CSS is imported in the root layout. Text route lists remain available outside the map. Setup, provider attribution, deployment order and verification commands are documented in `docs/BOOKING_MAP.md`. `/component-showcase` includes labelled synthetic examples through `BookingMapShowcase`. No automated checks or browser verification have been run for issue #61 yet.
+
+Map bounds use fractional zoom levels and account for marker height. Nearby markers form a labelled place-count group at the current zoom rather than overlapping or moving individual coordinates. Selecting a group zooms to its locations and exposes their text details; coincident locations remain available in the group popup. Show all locations/Show entire route restores the whole selection. Locking changes interaction handlers without resetting the map view, and resizing refreshes tiles without refitting the viewport. Incomplete-route guidance explains that empty intermediate stops must be selected or removed before drawing the road route.
+
+All Custom Trip location roles are Cebu-only. Search and authoritative place-ID resolution validate provider administrative metadata on the backend, including the independent cities of Cebu, Mandaue and Lapu-Lapu. The frontend requires the returned `serviceArea: CEBU_PH` marker and sane Cebu coordinates before displaying pins or accepting a selection. Older selections retain their text but must be chosen again. The search rectangle and map pan limits are presentation safeguards, not substitutes for backend validation.
+
+### Guided route form
+
+LocationField displays verified selections as a short name plus a wrapping full address and a labelled Change location button. Changing a location clears its selected ID and focuses the search input. Selecting a suggestion focuses the replacement Change location control. Search suggestions show both the short name and full address. Status announcements remain available without repeating a visible confirmation beneath every selected card.
+
+TripRouteStep uses conversational field labels and a single Cebu search instruction. Optional stop activity and time fields are inside native details disclosures. Values remain in the draft when collapsed; validation errors open the applicable disclosure. TripField's opt-in `readable` setting increases booking-feature labels and errors without changing existing consumers' sizing. Route inputs and supporting text use 16px text; selected names use 18px text. Existing shared Button, Input, Card and Alert APIs and global tokens are unchanged.
+
+View larger map opens the booking-specific BookingMapDialog, using a native modal dialog, shared Button and the existing map canvas. Escape and Close map dismiss it; cleanup restores page scrolling and prior focus. Form editing is not dependent on the map. Show entire route restores the overview, and Lock map remains available for touch scrolling. Endpoint symbols and intermediate stop numbers are consistent in form, map and review.
+
+Booking date rows opt into TripDatePicker's long display format, such as `12 December 2026`; birth-date consumers keep their existing compact display. Review and quotation expiry explicitly identify Philippine time (UTC+8). Map driving-time summaries use the opt-in long duration format, while existing compact consumers are unchanged. No family-specific notes guidance or service promises are added.
+
+BookingRouteShowcase adds working selected-address, change-location, stop-disclosure and error examples under `/component-showcase`, using local synthetic search results. Existing calendar and map showcase sections exercise the long-date and larger-map features. Regression cases are in booking-route-ui.test.mjs, booking-calendar.test.mjs and route-map.test.mjs. Tests, lint, type checks, builds, browser checks and 200% zoom checks are not run for this UI update.
 
 ### Calendar interaction
 

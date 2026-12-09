@@ -20,6 +20,9 @@
   --danger: #b42318;
   --danger-surface: #fef3f2;
   --danger-border: #fecdca;
+  --info: #175cd3;
+  --info-surface: #eff8ff;
+  --info-border: #b2ddff;
 }
 
 @theme inline {
@@ -40,6 +43,9 @@
   --color-danger: var(--danger);
   --color-danger-surface: var(--danger-surface);
   --color-danger-border: var(--danger-border);
+  --color-info: var(--info);
+  --color-info-surface: var(--info-surface);
+  --color-info-border: var(--info-border);
 }
 
 body {

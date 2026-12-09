@@ -23,12 +23,13 @@ function vehicleCategoryLabel(value: string) {
   return value;
 }
 
-export default function TripDetailsStep({ draft, errors, vehicleTypes, onChange, minimumDepartureDate }: {
+export default function TripDetailsStep({ draft, errors, vehicleTypes, onChange, minimumDepartureDate, durationMinutes }: {
   draft: CustomTripDraft;
   errors: TripErrors;
   vehicleTypes: readonly VehicleTypeOption[];
   onChange: (draft: CustomTripDraft) => void;
   minimumDepartureDate?: string;
+  durationMinutes?: number;
 }) {
   const minimumBookingDate = minimumDepartureDate ?? earliestBookingDateValue();
 
@@ -43,14 +44,14 @@ export default function TripDetailsStep({ draft, errors, vehicleTypes, onChange,
           error={errors.startDatetime}
           onChange={(startDatetime) => onChange({ ...draft, startDatetime })}
         />
-        <TripDateTimeRow
+        {durationMinutes === undefined ? <TripDateTimeRow
           id="endDatetime"
           label="Return"
           value={draft.endDatetime}
           minDate={draft.startDatetime.split("T")[0] > minimumBookingDate ? draft.startDatetime.split("T")[0] : minimumBookingDate}
           error={returnScheduleError(draft.startDatetime, draft.endDatetime) ?? errors.endDatetime}
           onChange={(endDatetime) => onChange({ ...draft, endDatetime })}
-        />
+        /> : <div className="rounded-2xl border border-border p-5"><p className="text-sm font-semibold">Return</p><p className="mt-3 text-sm text-muted-foreground">The package lasts approximately {durationMinutes} minutes. Your estimated return is calculated from departure.</p>{draft.endDatetime && <p className="mt-3 font-semibold">{new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(`${draft.endDatetime}Z`))}</p>}</div>}
       </div>
       <div className="grid items-start gap-6">
         <PassengerCounter value={draft.passengerCount ?? 1} error={errors.passengerCount}
@@ -60,7 +61,7 @@ export default function TripDetailsStep({ draft, errors, vehicleTypes, onChange,
               Vehicle category
             </legend>
             <div className="mt-2 grid gap-3 sm:grid-cols-2" role="radiogroup">
-              {vehicleCategories.map((category) => {
+              {[...new Set([...vehicleCategories, ...vehicleTypes.map(type => type.name.toUpperCase())])].map((category) => {
                 const type = vehicleTypes.find(
                   (option) => option.name.toUpperCase() === category,
                 );

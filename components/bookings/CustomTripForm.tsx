@@ -5,8 +5,8 @@ import type { OperatorBookingContext } from "@/lib/staff/face-to-face";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/button";
 import Alert from "@/components/ui/alert";
-import { buildTripRequest, isTripQuote, isSubmittedTrip, tripPlaceIds, tripRequest, TripRequestError, type TripQuote } from "@/lib/bookings/integration";
-import { draftMapPins, isCebuLocation, parseQuotedMapRoute, routeMapPins, routeMatches, type MapRoute } from "@/lib/bookings/route-map";
+import { buildTripRequest, isSubmittedTrip, tripPlaceIds, tripRequest, TripRequestError } from "@/lib/bookings/integration";
+import { draftMapPins, isCebuLocation, routeMapPins, routeMatches } from "@/lib/bookings/route-map";
 import BookingMapPreview from "./BookingMapPreview";
 import { useRoutePreview } from "./useRoutePreview";
 import { saveLoginDraft, takeLoginDraft } from "@/lib/bookings/draft-storage";
@@ -18,11 +18,13 @@ import TripReviewStep from "./TripReviewStep";
 import TripQuoteSummary from "./TripQuoteSummary";
 import BookingAdvanceNotice from "./BookingAdvanceNotice";
 import { useBookingAdvancePolicy } from "./useBookingAdvancePolicy";
+import { useLiveQuote } from "./useLiveQuote";
+import BookingProgress from "./BookingProgress";
 
 const steps = [
   { id: "details", label: "Trip Details", description: "Choose your schedule and group size." },
   { id: "route", label: "Route and Stops", description: "Search for a hotel, airport, attraction or address in Cebu. Choose each location from the suggestions." },
-  { id: "review", label: "Review Your Trip", description: "Check your route and request a quotation before submitting." },
+  { id: "review", label: "Review Your Trip", description: "Review your route and current quotation before continuing to payment." },
 ] as const;
 
 export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicleTypes?: readonly VehicleTypeOption[]; operator?: OperatorBookingContext }) {
@@ -31,24 +33,34 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
   const [step, setStep] = useState<TripStep>("details");
   const [draft, setDraft] = useState<CustomTripDraft>(createEmptyTripDraft);
   const [errors, setErrors] = useState<TripErrors>({});
-  const [reviewRoute, setReviewRoute] = useState<MapRoute | null>(null);
-  const [quote, setQuote] = useState<TripQuote | null>(null);
   const [busy, setBusy] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [submitted, setSubmitted] = useState<{ id: string; bookingStatus: string } | null>(null);
+  const [quoteClock] = useState(() => Date.now());
   const inFlight = useRef(false);
   const command = useRef<{ quoteId: string; idempotencyKey: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const errorSummary = useRef<HTMLDivElement>(null);
   const currentIndex = steps.findIndex((item) => item.id === step);
   const currentStep = steps[currentIndex];
+  const quoteReady = !notice.blocked && !Object.keys(validateTripDetails(draft, vehicleTypes, quoteClock, notice.policy ?? undefined)).length && !Object.keys(validateTripRoute(draft)).length;
+  const live = useLiveQuote({
+    request: quoteReady ? JSON.stringify({ ...buildTripRequest(draft, !operator), ...(operator ?? {}) }) : null,
+    endpoint: operator ? "/api/staff/face-to-face/quote" : "/api/bookings/quote",
+    frozen: busy || uncertain || Boolean(submitted), onError: error => {
+      if (error instanceof TripRequestError) {
+        if (error.status === 401) setNeedsLogin(true);
+        if (notice.acceptError(error.body)) { command.current = null; setStep("details"); }
+      }
+    },
+  });
+  const quote = live.quote;
   const pins = draftMapPins(draft);
   const ids = [draft.pickup, ...draft.additionalStops, draft.dropoff].map(stop => stop.location && isCebuLocation(stop.location) ? stop.location.placeId : "");
   const liveRoute = useRoutePreview(ids, step !== "details");
-  const route = quote?.route && routeMatches(quote.route, ids) ? quote.route
-    : reviewRoute && routeMatches(reviewRoute, ids) ? reviewRoute : null;
+  const route = quote?.route && routeMatches(quote.route, ids) ? quote.route : liveRoute.route;
 
   useEffect(() => {
     if (operator) return;
@@ -64,13 +76,7 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
   function changeStep(next: TripStep) {
     if (inFlight.current || uncertain) return;
     setErrors({}); setRequestError(null); setNeedsLogin(false);
-    setQuote(null); command.current = null; setStep(next);
-  }
-
-  function updateDraft(next: CustomTripDraft) {
-    setDraft(next);
-    setQuote(null); command.current = null;
-    if (JSON.stringify(tripPlaceIds(next)) !== JSON.stringify(tripPlaceIds(draft))) setReviewRoute(null);
+    setStep(next);
   }
 
   function beginRequest() {
@@ -81,9 +87,16 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
 
   function finishRequest() { inFlight.current = false; setBusy(false); }
 
+  function updateDraft(next: CustomTripDraft) {
+    if (inFlight.current || uncertain) return;
+    setDraft(next);
+    command.current = null;
+    if (JSON.stringify(tripPlaceIds(next)) !== JSON.stringify(tripPlaceIds(draft))) setRequestError(null);
+  }
+
   function reportError(error: unknown) {
     if (error instanceof TripRequestError && notice.acceptError(error.body)) {
-      setQuote(null); command.current = null; setUncertain(false); setStep("details");
+      command.current = null; setUncertain(false); setStep("details");
     }
     if (error instanceof TripRequestError && error.status === 401) {
       setNeedsLogin(true);
@@ -108,41 +121,9 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
     setErrors(routeErrors);
     if (Object.keys(routeErrors).length || !beginRequest()) return;
     try {
-      const validated = await liveRoute.ensure();
+      const validated = quote?.route && routeMatches(quote.route, ids) ? quote.route : await liveRoute.ensure();
       if (!validated || !routeMatches(validated, ids)) return;
-      setReviewRoute(validated); setQuote(null); command.current = null; setStep("review");
-    } catch (error) { reportError(error); }
-    finally { finishRequest(); }
-  }
-
-  async function requestQuote() {
-    if (uncertain || notice.blocked) return;
-    const detailErrors = validateTripDetails(draft, vehicleTypes, Date.now(), notice.policy ?? undefined);
-    const routeErrors = validateTripRoute(draft);
-    if (Object.keys(detailErrors).length || Object.keys(routeErrors).length) {
-      setErrors({ ...detailErrors, ...routeErrors });
-      setStep(Object.keys(detailErrors).length ? "details" : "route");
-      setQuote(null); command.current = null;
-      return;
-    }
-    if (!beginRequest()) return;
-    setQuote(null); command.current = null;
-    try {
-      if (!operator) {
-        const current = await notice.refresh();
-        if (!current) return;
-        const latestErrors = validateTripDetails(draft, vehicleTypes, Date.now(), current);
-        if (Object.keys(latestErrors).length) { setErrors(latestErrors); setStep("details"); return; }
-      }
-      const body = await tripRequest(operator ? "/api/staff/face-to-face/quote" : "/api/bookings/quote", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...buildTripRequest(draft, !operator), ...(operator ?? {}) }),
-      });
-      if (!isTripQuote(body)) throw new Error("The quotation could not be read. Please request a new quote.");
-      const quotedRoute = parseQuotedMapRoute(body, ids);
-      if (!quotedRoute) throw new Error("The quoted route could not be verified. Please request a new quotation.");
-      setReviewRoute(quotedRoute);
-      setQuote({ ...body, route: quotedRoute });
+      setErrors({}); setStep("review");
     } catch (error) { reportError(error); }
     finally { finishRequest(); }
   }
@@ -150,7 +131,7 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
   async function submitBooking() {
     if (!quote || submitted) return;
     if (!uncertain && Date.parse(quote.expiresAt) <= Date.now()) {
-      setRequestError("This quote has expired. Request a fresh quote."); return;
+      live.refresh(); return;
     }
     if (!beginRequest()) return;
     let sent = false;
@@ -163,12 +144,12 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
       });
       if (!isSubmittedTrip(body)) throw new Error("We could not read the submission result.");
       setSubmitted(body); setUncertain(false);
-      if (!operator) router.push(`/my-bookings/${body.id}`);
+      if (!operator) router.push(`/my-bookings/${body.id}?checkout=ready`);
     } catch (error) {
       // A lost or malformed response can follow a committed booking. Keep its quote and key for recovery.
-      if (sent && (!(error instanceof TripRequestError) || error.status >= 500)) setUncertain(true);
+      if (sent && (!(error instanceof TripRequestError) || error.status >= 500 || error.status === 401)) setUncertain(true);
       else if (error instanceof TripRequestError && error.status === 400) {
-        setUncertain(false); setQuote(null); command.current = null;
+        setUncertain(false); live.refresh(); command.current = null;
       }
       reportError(error);
     } finally { finishRequest(); }
@@ -197,39 +178,26 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
 
   return (
     <div className={`mx-auto ${step === "details" ? "max-w-3xl" : "max-w-5xl"}`}>
-      <ol aria-label="Trip planning steps" className="mb-7 flex items-start">
-        {steps.map((item, index) => (
-          <li key={item.id} aria-current={step === item.id ? "step" : undefined}
-            className="flex min-w-0 flex-1 items-start last:flex-none">
-            <div className="flex min-w-0 flex-col items-center gap-2 text-center sm:flex-row sm:text-left">
-              <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${index <= currentIndex ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted-foreground"}`}>
-                {index < currentIndex ? "✓" : index + 1}
-              </span>
-              <span className={`hidden text-sm font-semibold sm:block ${step === item.id ? "text-primary" : "text-muted-foreground"}`}>{item.label}</span>
-            </div>
-            {index < steps.length - 1 && <span aria-hidden="true" className={`mt-4 h-px min-w-4 flex-1 sm:mx-4 ${index < currentIndex ? "bg-primary" : "bg-border"}`} />}
-          </li>
-        ))}
-      </ol>
+      <BookingProgress currentIndex={currentIndex} />
       <form noValidate onSubmit={handleContinue} className="rounded-2xl border border-border bg-background p-5 sm:p-8">
           <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">{currentStep.label}</h2>
           <p className="mt-2 mb-5 text-sm leading-6 text-muted-foreground">{currentStep.description}</p>
-          {!operator && (step === "details" || notice.loading || Boolean(notice.error)) && <BookingAdvanceNotice policy={notice.policy} loading={notice.loading} error={notice.error} onRetry={() => { void notice.refresh(); }} />}
+          {!operator && (step === "details" || notice.blocked) && <BookingAdvanceNotice policy={notice.policy} loading={notice.loading} error={notice.error} onRetry={() => { void notice.refresh(); }} />}
           {Object.keys(errors).length > 0 && (
             <div ref={errorSummary} tabIndex={-1} role="alert" className="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 focus:outline-2 focus:outline-red-800">
               Please correct the marked fields before continuing.
             </div>
           )}
-          <fieldset disabled={busy || notice.blocked} className="min-w-0">
+          <fieldset disabled={busy || uncertain || notice.blocked} className="min-w-0">
             <legend className="sr-only">{currentStep.label}</legend>
             {step === "details" && <TripDetailsStep draft={draft} errors={errors} vehicleTypes={vehicleTypes} onChange={updateDraft} minimumDepartureDate={notice.policy?.earliestDepartureDate} />}
             {step === "route" && <TripRouteStep draft={draft} errors={errors} onChange={updateDraft} map={<BookingMapPreview pins={liveRoute.route ? routeMapPins(liveRoute.route) : pins} route={liveRoute.route} phase={liveRoute.phase} message={liveRoute.message} onRetry={() => { void liveRoute.retry(); }} />} />}
             {step === "review" && <div className="grid items-start gap-6 lg:grid-cols-2">
               <TripReviewStep draft={draft} vehicleTypes={vehicleTypes} onEdit={changeStep} disabled={busy || uncertain} useManilaTime={!operator} />
-              <BookingMapPreview pins={route ? routeMapPins(route) : pins} route={route} phase={route ? "ready" : liveRoute.phase} message={liveRoute.message} quoted={Boolean(quote)} />
+              <BookingMapPreview pins={route ? routeMapPins(route) : pins} route={route} phase={route ? "ready" : liveRoute.phase} message={liveRoute.message} quoted={Boolean(quote?.route)} />
             </div>}
           </fieldset>
-          {step === "review" && route && <TripQuoteSummary operatorMode={Boolean(operator)} route={route} quote={quote} busy={busy || (notice.blocked && !uncertain)} uncertain={uncertain} onQuote={requestQuote} onSubmit={submitBooking} />}
+          <TripQuoteSummary operatorMode={Boolean(operator)} review={step === "review"} quote={quote} busy={busy || (notice.blocked && !uncertain)} updating={live.updating} error={live.error} uncertain={uncertain} onQuote={live.refresh} onSubmit={submitBooking} />
           {requestError && <Alert variant="danger" className="mt-5">{requestError}</Alert>}
           {needsLogin && <div className="mt-3 flex flex-wrap gap-3">
             <Button type="button" onClick={logIn}>Log in and continue</Button>

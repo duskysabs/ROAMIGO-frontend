@@ -10,7 +10,29 @@ export type TripQuote = RoutePreview & {
   currency: "PHP";
   finalQuotedPrice: string;
   expiresAt: string;
+  pricingBreakdown?: TripPricingBreakdown;
 };
+
+export type TripPricingBreakdown = {
+  modelVersion: "custom-trip-tariff-v1"; vehicleTypeId: string;
+  basePrice: string; minimumFare: string; includedDistanceKm: string; includedMinutes: number;
+  ratePerKm: string; ratePerHour: string; distanceKm: string; reservedMinutes: number;
+  excessDistanceKm: string; excessMinutes: number; distanceCharge: string; timeCharge: string;
+  minimumFareAdjustment: string; total: string;
+};
+
+export function parseTripPricingBreakdown(value: unknown): TripPricingBreakdown | null {
+  if (!record(value) || value.modelVersion !== "custom-trip-tariff-v1" || typeof value.vehicleTypeId !== "string" || !value.vehicleTypeId) return null;
+  const decimals = ["basePrice", "minimumFare", "includedDistanceKm", "ratePerKm", "ratePerHour", "distanceKm", "excessDistanceKm", "distanceCharge", "timeCharge", "minimumFareAdjustment", "total"] as const;
+  for (const field of decimals) if (typeof value[field] !== "string" || !/^\d+\.\d{2}$/.test(value[field]) || !Number.isSafeInteger(Number(value[field].replace(".", "")))) return null;
+  for (const field of ["includedMinutes", "reservedMinutes", "excessMinutes"] as const) if (typeof value[field] !== "number" || !Number.isSafeInteger(value[field]) || value[field] < 0 || value[field] > 1440) return null;
+  const breakdown = value as TripPricingBreakdown;
+  const cents = (value: string) => Number(value.replace(".", ""));
+  const subtotal = cents(breakdown.basePrice) + cents(breakdown.distanceCharge) + cents(breakdown.timeCharge);
+  if (!breakdown.reservedMinutes || cents(breakdown.minimumFare) <= 0 || cents(breakdown.total) !== subtotal + cents(breakdown.minimumFareAdjustment) || cents(breakdown.minimumFareAdjustment) !== Math.max(0, cents(breakdown.minimumFare) - subtotal)) return null;
+  if (cents(breakdown.excessDistanceKm) !== Math.max(0, cents(breakdown.distanceKm) - cents(breakdown.includedDistanceKm)) || breakdown.excessMinutes !== Math.max(0, breakdown.reservedMinutes - breakdown.includedMinutes)) return null;
+  return breakdown;
+}
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -42,6 +64,10 @@ export function isRoutePreview(value: unknown): value is RoutePreview {
 export function isTripQuote(value: unknown): value is TripQuote {
   if (!record(value) || !isRoutePreview(value)) return false;
   const quote = value as Record<string, unknown>;
+  if (quote.pricingBreakdown !== undefined && quote.pricingBreakdown !== null) {
+    const breakdown = parseTripPricingBreakdown(quote.pricingBreakdown);
+    if (!breakdown || Number(breakdown.total) !== Number(quote.finalQuotedPrice) || Number(breakdown.distanceKm) !== Number(quote.totalDistanceKm)) return false;
+  }
   if (quote.route !== undefined && !parseMapRoute(quote.route)) return false;
   return typeof quote.quoteId === "string" && Boolean(quote.quoteId) &&
     quote.currency === "PHP" && nonnegativeDecimal(quote.finalQuotedPrice) &&
@@ -73,6 +99,7 @@ export function buildTripRequest(draft: CustomTripDraft, useManilaTime = false) 
     endDatetime: (useManilaTime ? manilaDateTime(draft.endDatetime) : new Date(draft.endDatetime)).toISOString(),
     passengerCount: draft.passengerCount,
     routePlaceIds: tripPlaceIds(draft),
+    routeStopMinutes: [0, ...draft.additionalStops.map(stop => stop.plannedStopMinutes ?? 0), 0],
     notes: bookingNotes(draft),
   };
 }

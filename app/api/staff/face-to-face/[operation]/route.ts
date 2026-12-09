@@ -34,7 +34,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ope
     const credentials = await headers(); const operation = (await params).operation;
     if (operation !== "quote" && operation !== "submit") return json({ message: "Unknown operation." },404);
     let body: unknown; try { body = await request.json(); } catch { return json({ message: "Invalid request body." },400); }
-    const allowed = operation === "quote" ? ["customerUserId","reason","vehicleTypeId","bookingType","tourPackageId","startDatetime","endDatetime","passengerCount","notes","routePlaceIds","stops"] : ["quoteId","idempotencyKey","requestReviewIfUnavailable"];
+    const allowed = operation === "quote" ? ["customerUserId","reason","vehicleTypeId","bookingType","tourPackageId","startDatetime","endDatetime","passengerCount","notes","routePlaceIds","routeStopMinutes","stops"] : ["quoteId","idempotencyKey","requestReviewIfUnavailable"];
     if (!isRecord(body) || Object.keys(body).some(key => !allowed.includes(key))) return json({ message: "Unexpected booking field." },400);
     return json(await backendRequest(`staff/bookings/face-to-face${operation === "quote" ? "/quote" : ""}`, { method: "POST", headers: credentials, body: JSON.stringify(body), signal: AbortSignal.timeout(25000) }),201);
   } catch(error) { return failure(error); }

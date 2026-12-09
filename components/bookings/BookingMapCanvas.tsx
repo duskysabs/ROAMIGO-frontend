@@ -7,7 +7,7 @@ import Alert from "@/components/ui/alert";
 import { mapTileConfig } from "@/lib/bookings/map-config";
 import { createRouteMarkerContent } from "@/lib/bookings/route-icons";
 import { groupNearbyPins } from "@/lib/bookings/map-framing";
-import { geometryLines, isCebuLocation, type MapPin, type MapRoute } from "@/lib/bookings/route-map";
+import { geometryLines, isCebuCoordinate, type MapPin, type MapRoute } from "@/lib/bookings/route-map";
 import styles from "./booking-map.module.css";
 
 export default function BookingMapCanvas({ pins, route, large = false }: { pins: MapPin[]; route: MapRoute | null; large?: boolean }) {
@@ -29,7 +29,7 @@ export default function BookingMapCanvas({ pins, route, large = false }: { pins:
     void import("leaflet").then(L => {
       if (disposed) return;
       const data = JSON.parse(content) as { pins: MapPin[]; route: MapRoute | null };
-      data.pins = data.pins.filter(isCebuLocation);
+      data.pins = data.pins.filter(isCebuCoordinate);
       const config = mapTileConfig();
       const attribution = document.createElement("a");
       attribution.href = config.attributionUrl;

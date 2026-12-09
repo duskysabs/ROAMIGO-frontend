@@ -1,4 +1,5 @@
 import { isRecord } from "@/lib/auth/types";
+import { parseTripPricingBreakdown, type TripPricingBreakdown } from "./integration";
 
 import { parseReviewOffer, type ReviewOffer } from "./review-consent";
 
@@ -22,6 +23,7 @@ export type BookingRecord = {
   totalDistanceKm: number;
   estimatedDurationMinutes: number;
   finalQuotedPrice: number;
+  pricingBreakdown?: TripPricingBreakdown | null;
   paymentDueAt?: string | null;
   requiresPaymentReview?: boolean;
   createdAt: string;
@@ -100,6 +102,8 @@ export function parseBookingRecord(value: unknown): BookingRecord | null {
     if (!isRecord(value) || !isRecord(value.vehicleType)) {
       return null;
     }
+    const pricingBreakdown = value.pricingBreakdown == null ? null : parseTripPricingBreakdown(value.pricingBreakdown);
+    if (value.pricingBreakdown != null && !pricingBreakdown) return null;
 
     const outsourcedOffer = value.outsourcedDetails == null ? null : parseReviewOffer(value.outsourcedDetails);
     if (value.outsourcedDetails != null && !outsourcedOffer) return null;
@@ -124,6 +128,7 @@ export function parseBookingRecord(value: unknown): BookingRecord | null {
         value.estimatedDurationMinutes,
       ),
       finalQuotedPrice: numberValue(value.finalQuotedPrice),
+      pricingBreakdown,
       paymentDueAt: typeof value.paymentDueAt === 'string' && Number.isFinite(Date.parse(value.paymentDueAt)) ? value.paymentDueAt : null,
       requiresPaymentReview: value.requiresPaymentReview === true,
       createdAt: requiredDateString(value.createdAt),

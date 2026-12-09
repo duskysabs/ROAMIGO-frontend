@@ -1,0 +1,12 @@
+.framed { padding: 0; overflow: hidden; }
+.frame { display: flex; flex-direction: column; max-height: inherit; min-height: 0; }
+.header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 20px 24px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.header h2 { min-width: 0; overflow-wrap: anywhere; }
+.header > button { flex-shrink: 0; }
+.body { padding: 24px; overflow-y: auto; overscroll-behavior: contain; min-height: 0; scroll-padding-block: 24px; }
+.footer { display: flex; flex-wrap: wrap; gap: 12px; padding: 16px 24px; border-top: 1px solid var(--border); background: var(--background); flex-shrink: 0; }
+@media (max-width: 640px) {
+  .header, .body { padding: 16px; }
+  .footer { padding: 12px 16px; gap: 8px; }
+  .footer > * { flex: 1 1 130px; }
+}

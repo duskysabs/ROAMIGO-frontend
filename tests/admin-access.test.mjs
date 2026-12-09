@@ -39,7 +39,7 @@ test("only known sections and relative backend paths are configured", () => {
   }
 });
 let counter = 0;
-async function harness(session, body, origin = "https://roamigo.example", resource = "staff", responseBody = []) {
+async function harness(session, body, origin = "https://roamigo.example", resource = "staff", responseBody = [], query = "") {
   const mockUrl = url([
     "export const state = { calls: [] };",
     "export class BackendRequestError extends Error { constructor(message,status,body){super(message);this.status=status;this.body=body;} }",
@@ -55,7 +55,7 @@ async function harness(session, body, origin = "https://roamigo.example", resour
   });
   const route = await import(routeUrl);
   const mock = await import(mockUrl);
-  const request = new Request("https://roamigo.example/api/admin/staff", {
+  const request = new Request("https://roamigo.example/api/admin/staff" + query, {
     method: body ? "POST" : "GET", headers: { Origin: origin, "Content-Type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
@@ -92,6 +92,34 @@ test("valid Admin read forwards the server token to the known endpoint", async (
   assert.equal(result.response.status, 200);
   assert.equal(result.calls[0][0], "admin/staff?limit=20&page=1");
   assert.equal(result.calls[0][1].headers.Authorization, "Bearer synthetic-token");
+});
+
+test("named staff picker forwards server-side eligibility and paginated search", async () => {
+  const result = await harness({ status: "authenticated", user: { role: "ADMIN" } }, undefined, undefined, "staff", [], "?page=2&search=Maria%20Santos&eligibleDriver=true");
+  assert.equal(result.response.status, 200);
+  const target = new URL(result.calls[0][0], "https://backend.example/");
+  assert.equal(target.pathname, "/admin/staff");
+  assert.deepEqual(Object.fromEntries(target.searchParams), { limit: "20", page: "2", search: "Maria Santos", hasDriver: "false", employmentStatus: "ACTIVE", accountStatus: "ACTIVE" });
+});
+
+test("driver picker encodes a name as a search value without forwarding injected filters", async () => {
+  const result = await harness({ status: "authenticated", user: { role: "ADMIN" } }, undefined, undefined, "drivers", [], "?search=Rafael%26role%3DADMIN&role=ADMIN");
+  assert.equal(result.response.status, 200);
+  const target = new URL(result.calls[0][0], "https://backend.example/");
+  assert.equal(target.pathname, "/staff/drivers");
+  assert.equal(target.searchParams.get("search"), "Rafael&role=ADMIN");
+  assert.equal(target.searchParams.has("role"), false);
+});
+
+test("picker filters reject invalid scope, oversized searches and ineligible callers", async () => {
+  for (const [resource, query] of [["vehicles", "?search=Maria"], ["drivers", "?eligibleDriver=true"], ["staff", "?eligibleDriver=false"], ["staff", "?search=" + "a".repeat(101)], ["staff", "?page=0"]]) {
+    const result = await harness({ status: "authenticated", user: { role: "ADMIN" } }, undefined, undefined, resource, [], query);
+    assert.equal(result.response.status, 400); assert.equal(result.calls.length, 0);
+  }
+  for (const role of ["STAFF", "CUSTOMER", "DRIVER"]) {
+    const result = await harness({ status: "authenticated", user: { role } }, undefined, undefined, "staff", [], "?eligibleDriver=true");
+    assert.equal(result.response.status, 403); assert.equal(result.calls.length, 0);
+  }
 });
 
 test("Admin category choices include categories without vehicles and inactive categories", async () => {

@@ -1,10 +1,10 @@
 "use client";
 
-import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Button from '@/components/ui/button';
 import { Alert } from '@/components/ui';
+import Dialog from '@/components/ui/dialog';
 import { Badge, Empty, Modal, PageHeading, Panel, Stats } from '@/components/staff/StaffUI';
 import { csvCell } from '@/lib/staff/data';
 import { manilaMonth } from '@/lib/staff/workspace';
@@ -23,7 +23,18 @@ const descriptions: Record<RecordResource,string> = {
 };
 
 function RecordFields({ row }: {row:OperationsRecord}) {
-  return <dl className="operations-record-fields">{Object.entries(row.fields).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{key==='Status'||key==='Deadline status'?<Badge status={value}/>:presentOperationsField(key, value)}</dd></div>)}</dl>;
+  return <dl className="operations-record-fields">{Object.entries(row.fields).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{key==='Status'||key==='Deadline status'?<Badge status={value}/>:<span className={["Route", "Notes", "Report", "Evidence"].includes(key) ? "booking-long-field" : undefined}>{presentOperationsField(key === 'Type' ? 'Booking type' : key, value)}</span>}</dd></div>)}</dl>;
+}
+
+function BookingSummary({row}: {row: OperationsRecord}) {
+  const trip = ['Departure', 'Return', 'Passengers', 'Type', 'Channel', 'Route', 'Notes'];
+  const payments = ['Quote', 'Received', 'Balance', 'Payment deadline'];
+  const known = ['Customer', 'Phone', 'Status', ...trip, ...payments];
+  const subset = (keys: string[]) => ({ ...row, fields: Object.fromEntries(Object.entries(row.fields).filter(([key]) => keys.includes(key))) });
+  const extra = Object.keys(row.fields).filter(key => !known.includes(key));
+  return <><div className="booking-record-overview flex flex-wrap items-start justify-between gap-5 rounded-xl border border-border bg-background p-5"><div><h2>{row.fields.Customer || 'Booking record'}</h2><p>Reference {(row.bookingId || row.id).slice(0,8).toUpperCase()}{row.fields.Phone ? ` · ${row.fields.Phone}` : ''}</p></div><Badge status={row.fields.Status || row.status || 'Unknown'} /></div>
+    <div className="booking-detail-grid grid gap-6 lg:grid-cols-2"><Panel title="Trip & customer request"><RecordFields row={subset(trip)} />{extra.length > 0 && <details className="booking-record-metadata border-t border-border px-5 py-4"><summary>Full reference & additional details</summary><RecordFields row={subset(extra)} /></details>}</Panel><Panel title="Payment summary" subtitle="Recorded amounts and stored deadline"><RecordFields row={subset(payments)} /></Panel></div>
+  </>;
 }
 
 export function BookingRecord({id, onClose, returnTo}: {id:string;onClose?:()=>void;returnTo?:string}) {
@@ -40,15 +51,15 @@ export function BookingRecord({id, onClose, returnTo}: {id:string;onClose?:()=>v
   const summary=data?.rows[0],guidance=summary?bookingGuidance(summary):null;
   const groups=bookingActivityGroups(data?.rows.slice(1)||[]);
   const body=<div className="operations-detail-body" aria-busy={!data&&!error}>
-    <div className="operations-detail-actions"><Button variant="outline" size="sm" disabled={!data&&!error} onClick={refreshDetails}>Refresh details</Button>{onClose&&<Link href={`/staff/bookings/${id}?returnTo=${encodeURIComponent(recordsReturnPath(returnTo))}`}>Open booking page</Link>}</div>
+    <div className="operations-detail-actions"><Button variant="outline" size="sm" disabled={!data&&!error} onClick={refreshDetails}>Refresh details</Button></div>
     {error?<Alert variant="danger"><p>{error}</p><Button variant="outline" size="sm" onClick={refreshDetails}>Retry booking details</Button></Alert>:!data?<p role="status">Loading booking details...</p>:!summary?<Empty text="No booking details returned. Refresh to retry."/>:<>
       {guidance&&<Panel title={guidance.title} subtitle="Next step"><div className="staff-form-pad"><p>{guidance.description}</p>{guidance.action&&<div className="operations-detail-actions"><Button href={guidance.action.href} size="sm">{guidance.action.label}</Button></div>}</div></Panel>}
-      <Panel title="Booking summary"><RecordFields row={summary}/></Panel>
+      <BookingSummary row={summary} />
       <nav className="operations-record-tabs" aria-label="Booking activity sections">{groups.map((group,index)=><a key={group.title} href={`#booking-${id}-activity-${index}`}>{group.title} ({group.rows.length})</a>)}</nav>
       {groups.map((group,index)=><section key={group.title} id={`booking-${id}-activity-${index}`} aria-label={group.title} className="operations-booking-activity"><Panel title={group.title} subtitle={`${group.rows.length} recorded entries`}>{group.rows.length?group.rows.map(row=><div key={row.id} className="operations-booking-entry"><h3>{row.fields.Section||'Recorded activity'}</h3><RecordFields row={row}/></div>):<Empty text={group.empty}/>}</Panel></section>)}
     </>}
   </div>;
-  return onClose?<Modal title="Booking details" onClose={onClose} wide>{body}</Modal>:<><PageHeading title="Booking details" description="Booking, financial evidence and Driver activity in one record." action={<Button href={recordsReturnPath(returnTo)} variant="outline">Back to records</Button>}/>{body}</>;
+  return onClose?<Dialog title="Booking details" size="wide" onClose={onClose} footer={<><Button href={`/staff/bookings/${id}?returnTo=${encodeURIComponent(recordsReturnPath(returnTo))}`}>Open booking page</Button><Button variant="outline" onClick={onClose}>Close details</Button></>}>{body}</Dialog>:<><PageHeading title="Booking details" description="Booking, financial evidence and Driver activity in one record." action={<Button href={recordsReturnPath(returnTo)} variant="outline">Back to records</Button>}/>{body}</>;
 }
 
 function Calendar({month,rows,open}: {month:string;rows:OperationsRecord[];open:(id:string)=>void}) {
@@ -60,7 +71,7 @@ function Calendar({month,rows,open}: {month:string;rows:OperationsRecord[];open:
   </div></div>;
 }
 
-export default function RecordsWorkspace({resource, initialView='all', initialSearch='', customerId=''}:{resource:RecordResource;initialView?:string;initialSearch?:string;customerId?:string}) {
+export default function RecordsWorkspace({resource, initialView='all', initialSearch='', customerId='', navigation}:{resource:RecordResource;initialView?:string;initialSearch?:string;customerId?:string;navigation?:ReactNode}) {
   const params=useSearchParams(),pathname=usePathname();
   const monthParam=params.get('month');
   const month=monthParam&&/^(20[0-9]{2}|2100)-(0[1-9]|1[0-2])$/.test(monthParam)?monthParam:manilaMonth();
@@ -111,6 +122,7 @@ export default function RecordsWorkspace({resource, initialView='all', initialSe
   const totalCounts=report?data?.rows.reduce((total,row)=>total+Number(row.fields.Bookings||row.fields.Transactions||0),0)||0:0;
   return <div className="operations-records" aria-busy={loading}>
     <PageHeading title={titles[resource]} description={descriptions[resource]} action={resource==='bookings'?<Button href="/staff/bookings/new">Create face-to-face booking</Button>:undefined}/>
+    {navigation}
     <div className="staff-filter-bar operations-record-filters">{customerId&&<Button href="/staff/bookings" variant="outline">Show all customers</Button>}
       {period?<label>Month<input type="month" value={month} onChange={event=>{if(event.target.value)updateFilters({month:event.target.value,page:null});}}/></label>:<label>Search customer or booking<input value={search} placeholder="Name or full booking reference" maxLength={100} onChange={event=>{updateFilters({search:event.target.value,page:null});}}/></label>}
       {resource==='payments'&&<label>Payment status<select value={view} onChange={event=>{updateFilters({status:event.target.value,page:null});}}><option value="all">All records</option><option value="pending">Pending payments</option><option value="history">Payment history</option></select></label>}
@@ -126,7 +138,7 @@ export default function RecordsWorkspace({resource, initialView='all', initialSe
         return <div key={row.id}><div><span>{Object.entries(row.fields).slice(0,resource==='reports'?1:3).map(([key,value])=>presentOperationsField(key,value)).join(' / ')}</span><strong>{count}</strong></div><progress aria-label={`${Object.values(row.fields)[0]} count`} value={count} max={Math.max(totalCounts,1)}/></div>;
       })}</div></Panel>}
       <Panel title={resource==='calendar'?`${month} schedule`:report?'Report details':`${data.total} records`} subtitle={resource==='calendar'&&data.total>30?'Schedules are paginated. Use the page controls to view additional bookings in this month.':undefined}>
-        {resource==='calendar'&&calendarView?<Calendar month={month} rows={data.rows} open={setBooking}/>:data.rows.length?<div className="staff-table-wrap staff-responsive-table"><table className="staff-table"><caption className="sr-only">{titles[resource]}, {data.total} matching records</caption><thead><tr>{columns.map(column=><th key={column} scope="col">{column}</th>)}<th scope="col">Details</th></tr></thead><tbody>{data.rows.map(row=><tr key={row.id}>{columns.map(column=><td key={column} data-label={column}>{column==='Status'||column==='Deadline status'?<Badge status={row.fields[column]||'Unknown'}/>:presentOperationsField(column,row.fields[column])}</td>)}<td data-label="Details"><Button variant="outline" size="sm" aria-label={`${row.bookingId&&['bookings','calendar','balances'].includes(resource)?'Open booking':'View record'} ${row.fields.Customer||row.id}, ${row.id.slice(0,8)}`} onClick={()=>open(row)}>{row.bookingId&&['bookings','calendar','balances'].includes(resource)?'Open booking':'View details'}</Button></td></tr>)}</tbody></table></div>:<Empty text={resource==='refunds'?'No refund records found. No refund has been inferred or simulated.':resource==='balances'?'No bookings awaiting payment match this search.':resource==='payments'&&view==='pending'?'No pending payment records match this search. Unpaid bookings without a payment record are listed under Customer balances & deadlines.':resource==='payments'&&view==='history'?'No completed, failed or otherwise resolved payment records match this search.':'No recorded data matches this selection.'}/>}
+        {resource==='calendar'&&calendarView?<Calendar month={month} rows={data.rows} open={setBooking}/>:data.rows.length?<div className="staff-table-wrap staff-responsive-table"><table className="staff-table"><caption className="sr-only">{titles[resource]}, {data.total} matching records</caption><thead><tr>{columns.map(column=><th key={column} scope="col">{column}</th>)}<th scope="col">Details</th></tr></thead><tbody>{data.rows.map(row=><tr key={row.id}>{columns.map(column=><td key={column} data-label={column}>{column==='Status'||column==='Deadline status'?<Badge status={row.fields[column]||'Unknown'}/>:resource==='bookings'&&column==='Customer'?<><strong>{row.fields.Customer}</strong><span className="booking-reference">Reference {(row.bookingId||row.id).slice(0,8).toUpperCase()}</span></>:presentOperationsField(column,row.fields[column])}</td>)}<td data-label="Details"><Button variant="outline" size="sm" aria-label={`${row.bookingId&&['bookings','calendar','balances'].includes(resource)?'Open booking':'View record'} ${row.fields.Customer||row.id}, ${row.id.slice(0,8)}`} onClick={()=>open(row)}>{row.bookingId&&['bookings','calendar','balances'].includes(resource)?'Open booking':'View details'}</Button></td></tr>)}</tbody></table></div>:<Empty text={resource==='refunds'?'No refund records found. No refund has been inferred or simulated.':resource==='balances'?'No bookings awaiting payment match this search.':resource==='payments'&&view==='pending'?'No pending payment records match this search. Unpaid bookings without a payment record are listed under Customer balances & deadlines.':resource==='payments'&&view==='history'?'No completed, failed or otherwise resolved payment records match this search.':'No recorded data matches this selection.'}/>}
         {!report&&<div className="staff-pagination"><span>Page {page} of {Math.max(1,Math.ceil(data.total/30))}</span><div><Button variant="outline" size="sm" disabled={page===1} onClick={()=>updateFilters({page:String(page-1)})}>Previous</Button><Button variant="outline" size="sm" disabled={page*30>=data.total} onClick={()=>updateFilters({page:String(page+1)})}>Next</Button></div></div>}
       </Panel>
     </>}

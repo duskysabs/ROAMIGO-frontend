@@ -11,9 +11,10 @@ change API commands or permissions. Pricing retains its confirmation, active
 and history tables, stale-confirmation handling and uncertain-result recovery.
 
 Admin-specific CSS is scoped to .admin-portal. Booking, Accounting and customer
-surfaces are not restyled by these rules. Existing shared components are reused
-without new variants or changes to their public APIs. No new globally shared
-component or showcase entry is introduced.
+surfaces are not restyled by these rules. Editors reuse the shared Dialog's
+optional footer layout: the title, close control and submit actions stay visible
+while only the form body scrolls. Existing consumers without a footer retain
+their layout. BookingFlowShowcase includes an interactive long-form example.
 
 The sidebar reuses useMobileNavigation for off-canvas behavior, focus containment,
 Escape dismissal, inert content and scroll locking. Workspace switching and
@@ -32,6 +33,20 @@ instead of pushing the list down the page. Editors retain all original fields,
 route controls, validation and confirmations. Focus returns to the triggering
 control after records finish refreshing.
 
+The common edit command is a visible button on each record. Less frequent
+commands remain in More actions. Submit buttons identify the operation, such
+as Save profile, Update licence and Save driver pairing. Native form validation
+still applies to footer submit buttons through their form association.
+
+Driver creation searches eligible staff by name or phone, with paginated named
+selection. The administrator proxy forwards the backend's existing active
+account, active employment and no-driver-profile filters. Vehicle pairing
+searches named drivers and retains the current selection across searches and
+errors. Selecting No designated driver clears the pairing. Actual record IDs
+are submitted internally. Staff onboarding still requires the Auth user ID:
+there is no existing application endpoint to search identities that do not yet
+have a profile. Backend contracts and mutation authorization are unchanged.
+
 Pricing separates its editor into labelled sections and displays active and
 historical rates with clear currency values and status badges. Pricing and
 payment history tables become labelled records at phone widths. Policy pages
@@ -40,7 +55,7 @@ preview. Confirmations reuse the shared Dialog, including its busy state and
 focus handling.
 
 Verification for this redesign: lint, production build (including TypeScript)
-and all 165 existing automated tests passed. Browser checks use the production
+and all 168 automated tests passed, including named-search access checks. Browser checks use the production
 frontend with an isolated synthetic backend, not live operational mutations.
 They cover all eight administrator pages at 1440, 1024, 760, 390 and 320 pixels,
 create dialogs, record-action dialogs, expanded details, search empty states,

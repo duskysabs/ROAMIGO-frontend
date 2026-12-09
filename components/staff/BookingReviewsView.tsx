@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/button";
 import {
@@ -32,7 +32,7 @@ async function responseMessage(response: Response, fallback: string): Promise<st
   }
 }
 
-export default function BookingReviewsView() {
+export default function BookingReviewsView({ navigation }: { navigation?: ReactNode }) {
   const router = useRouter();
   const { query } = useStaff();
   const [state, setState] = useState<ListState>({ status: "loading" });
@@ -102,6 +102,7 @@ export default function BookingReviewsView() {
       description="Review requests requiring payment deadline review or outsourced transport."
       action={<div className="flex flex-wrap gap-3"><Button href="/staff/bookings/new" size="sm" className="staff-button">Create face-to-face booking</Button><Button size="sm" variant="outline" className="staff-button" onClick={retry} disabled={state.status === "loading"}>Refresh</Button></div>}
     />
+    {navigation}
     <Stats loading={state.status === "loading"} unavailable={state.status === "error"} items={[
       { label: "Pending reviews", value: reviews.length, note: "awaiting resolution", tone: "amber" },
       { label: "Details recorded", value: recorded, note: "awaiting customer decision", tone: "green" },
@@ -132,17 +133,13 @@ export default function BookingReviewsView() {
       {state.status === "ready" ? <>
         <div className="staff-table-wrap staff-responsive-table">
           <table className="staff-table booking-table">
-            <thead><tr>{["Booking ID", "Customer", "Booking Type", "Schedule", "Passengers", "Requested Vehicle", "Fulfillment", "Handler", "Action"].map(title => <th key={title}>{title}</th>)}</tr></thead>
+            <thead><tr>{["Customer", "Schedule", "Trip", "Review status", "Action"].map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
             <tbody>{visible.map(review => <tr key={review.id}>
-              <td data-label="Booking ID"><strong>{review.id}</strong><small>{formatMoney(review.finalQuotedPrice)}</small></td>
-              <td data-label="Customer"><strong>{customerName(review.customer)}</strong><small>{review.customer.phoneNumber ?? "No phone number"}</small></td>
-              <td data-label="Booking Type">{formatBookingType(review.bookingType)}</td>
+              <td data-label="Customer"><strong>{customerName(review.customer)}</strong><small>{review.customer.phoneNumber ?? "No phone number"}</small><span className="booking-reference">Reference {review.id.slice(0,8).toUpperCase()}</span></td>
               <td data-label="Schedule">{formatDateTime(review.startDatetime)}<small>to {formatDateTime(review.endDatetime)}</small></td>
-              <td data-label="Passengers">{review.passengerCount}</td>
-              <td data-label="Requested Vehicle">{formatVehicleType(review.vehicleType.vehicleType)}</td>
-              <td data-label="Fulfillment"><Badge status={review.requiresPaymentReview ? "Payment deadline review" : review.outsourcedDetails ? "Details recorded" : "Resources needed"} /></td>
-              <td data-label="Handler">{review.reviewClaim.claimedBy ? [review.reviewClaim.claimedBy.firstName, review.reviewClaim.claimedBy.lastName].join(" ") : "Unclaimed"}</td>
-                  <td data-label="Action"><Button href={`/staff/bookings/${review.id}?review=1`} size="sm" variant="outline" className="staff-button">Review</Button></td>
+              <td data-label="Trip"><strong>{formatBookingType(review.bookingType)}</strong><small>{review.passengerCount} passengers · {formatVehicleType(review.vehicleType.vehicleType)}</small><small>{formatMoney(review.finalQuotedPrice)}</small></td>
+              <td data-label="Review status"><Badge status={review.requiresPaymentReview ? "Payment deadline review" : review.outsourcedDetails ? "Details recorded" : "Resources needed"} /><small>Handler: {review.reviewClaim.claimedBy ? [review.reviewClaim.claimedBy.firstName, review.reviewClaim.claimedBy.lastName].join(" ") : "Unclaimed"}</small></td>
+              <td data-label="Action"><Button href={`/staff/bookings/${review.id}?review=1`} size="sm" variant="outline" className="staff-button" aria-label={`Review booking for ${customerName(review.customer)}`}>Review booking</Button></td>
             </tr>)}</tbody>
           </table>
           {!filtered.length ? <Empty text="No pending booking reviews match the current filters." /> : null}

@@ -40,7 +40,8 @@
 .admin-record-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
 .admin-record-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; min-width: 0; }
 .admin-record-identity h2 { overflow-wrap: anywhere; }
-.admin-record-action { width: 190px; flex-shrink: 0; }
+.admin-record-action { display: flex; flex-wrap: wrap; gap: 10px; max-width: 350px; flex-shrink: 0; }
+.admin-record-action > div { width: 180px; }
 .admin-record-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px 24px; margin-top: 22px; }
 .admin-record-summary dt, .admin-detail-grid dt { color: var(--muted-foreground); font-size: 12px; margin-bottom: 5px; }
 .admin-record-summary dd { color: var(--foreground); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
@@ -64,6 +65,12 @@
 .staff-portal.admin-portal dialog::backdrop { background: #25211f88; backdrop-filter: blur(3px); }
 .staff-portal.admin-portal dialog > div:first-child { padding-bottom: 20px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
 .staff-portal.admin-portal dialog h2 { font-size: 21px; }
+.staff-portal.admin-portal dialog[data-layout=framed] { padding: 0; overflow: hidden; }
+.staff-portal.admin-portal dialog[data-layout=framed] > div:first-child { padding: 0; margin: 0; border: 0; }
+.admin-person-picker { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-warm); }
+.admin-person-picker label:not(:first-child) { margin-top: 8px; }
+.admin-picker-help { font-size: 12px; line-height: 1.7; color: var(--muted-foreground); }
+.admin-picker-pagination { display: flex; gap: 10px; flex-wrap: wrap; }
 .admin-editor-form { display: grid; gap: 24px; }
 .admin-editor-form fieldset { min-width: 0; }
 .admin-editor-form > fieldset:is(.space-y-5, .space-y-6) > * + * { margin-top: 24px; }
@@ -127,7 +134,8 @@
   .admin-toolbar .admin-result-count { padding-bottom: 0; }
   .staff-portal.admin-portal .admin-card { padding: 20px; }
   .admin-record-header { flex-direction: column; gap: 18px; }
-  .admin-record-action { width: 100%; }
+  .admin-record-action { width: 100%; max-width: none; }
+  .admin-record-action > :is(button, div) { flex: 1 1 130px; width: auto; }
   .admin-record-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
   .admin-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .admin-pagination { flex-direction: column; align-items: stretch; }

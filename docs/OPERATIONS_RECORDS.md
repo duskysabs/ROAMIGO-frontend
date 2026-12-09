@@ -83,3 +83,28 @@ Pending payments lists recorded pending transactions across channels. Manual rec
 Record search, page, payment status, reporting month and calendar/list display are URL-backed through Next's native history integration. Opening the full booking page carries an allowlisted return destination so Back to records restores the originating filters. Return URLs cannot leave the known record routes. Detail buttons have distinct accessible names and mobile controls have 44px targets. Empty/error states distinguish missing payment evidence and offer retry.
 
 Local checks not run by request. CI and deployed verification remain required.
+
+## December 10 administrator and booking usability
+
+The booking route layout scopes a readable type scale, consistent spacing,
+44px actions and labelled mobile records to booking pages. Heading, view tabs,
+search and records appear in that order. Booking review rows group customer,
+schedule, trip, review status and the explicit Review booking action.
+
+The booking detail composition groups the customer/status, trip/request and
+payment summary before the existing activity sections. Full references and
+additional server fields remain available in a disclosure; no returned record
+fields or activity are discarded. The detail dialog uses the shared wide
+Dialog with fixed close/open-page actions and a scrolling body. Full-page
+navigation retains the allowlisted return filters.
+
+Face-to-face creation starts with two labelled panels: customer search and
+selection, then service/package and operator note. The selected customer and
+note remain visible when continuing into the existing CustomTripForm or
+BookingWizard. Quotation, payment, claims, dispatch and submission contracts
+are unchanged. This update adds no backend or Driver-repository changes.
+
+Validation uses a local production build and an isolated synthetic backend.
+It covers desktop and phone presentation and interactions; it does not verify
+live operational mutations or constitute a deployed Render release. See
+ADMIN_WORKSPACE.md for the administrator verification scope.

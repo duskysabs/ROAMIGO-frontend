@@ -15,7 +15,7 @@ export function presentOperationsField(field: string, value: string): string {
     const sourceLabel = source.toLowerCase() === "paymongo" ? "PayMongo" : humanizeOperationsValue(source.toUpperCase());
     return detail ? `${sourceLabel} · ${humanizeOperationsValue(detail.toUpperCase())}` : sourceLabel;
   }
-  if (["Status", "Deadline status", "Method", "Refund method", "Booking type", "Sales channel", "Vehicle category"].includes(field)) {
+  if (["Status", "Deadline status", "Trip stage", "Method", "Refund method", "Booking type", "Sales channel", "Vehicle category"].includes(field)) {
     return humanizeOperationsValue(value);
   }
   return value;

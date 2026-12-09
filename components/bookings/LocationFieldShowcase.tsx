@@ -21,8 +21,8 @@ export default function LocationFieldShowcase() {
     if (mode === "Rate limited") throw new Error("Too many requests. Wait a minute before trying again.");
     if (mode === "No results") return [];
     return [
-      { placeId: "showcase-cebu", locationName: "Cebu City", formattedAddress: "Cebu City, Cebu, Philippines (example)", latitude: 10.3157, longitude: 123.8854 },
-      { placeId: "showcase-mactan", locationName: "Lapu-Lapu City", formattedAddress: "Lapu-Lapu City, Cebu, Philippines (example)", latitude: 10.3103, longitude: 123.9494 },
+      { placeId: "showcase-cebu", locationName: "Cebu City", formattedAddress: "Cebu City, Cebu, Philippines (example)", latitude: 10.3157, longitude: 123.8854, serviceArea: "CEBU_PH" },
+      { placeId: "showcase-mactan", locationName: "Lapu-Lapu City", formattedAddress: "Lapu-Lapu City, Cebu, Philippines (example)", latitude: 10.3103, longitude: 123.9494, serviceArea: "CEBU_PH" },
     ];
   }, [mode]);
   return (

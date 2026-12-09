@@ -11,9 +11,10 @@ async function moduleUrl(path, imports = {}) {
 }
 const policyUrl = await moduleUrl('../lib/bookings/advance-policy.ts');
 const { parseAdvancePolicy, advanceNotice, manilaDateTime, formatAdvanceDeparture } = await import(policyUrl);
-const integrationUrl = await moduleUrl('../lib/bookings/integration.ts', { './advance-policy': policyUrl });
+const routeMapUrl = await moduleUrl('../lib/bookings/route-map.ts');
+const integrationUrl = await moduleUrl('../lib/bookings/integration.ts', { './advance-policy': policyUrl, './route-map': routeMapUrl });
 const { buildTripRequest, tripRequest, TripRequestError } = await import(integrationUrl);
-const { validateTripDetails } = await import(await moduleUrl('../lib/bookings/validation.ts', { './advance-policy': policyUrl, './integration': integrationUrl }));
+const { validateTripDetails } = await import(await moduleUrl('../lib/bookings/validation.ts', { './advance-policy': policyUrl, './integration': integrationUrl, './route-map': routeMapUrl }));
 const scheduleUrl = await moduleUrl('../lib/bookings/schedule.ts');
 const { validateBookingDetails } = await import(await moduleUrl('../lib/tour-packages/validation.ts', { '@/lib/bookings/advance-policy': policyUrl, '@/lib/bookings/schedule': scheduleUrl }));
 const policy = { minimumAdvanceDays: 3, timezone: 'Asia/Manila', serverDate: '2026-12-03', earliestDepartureDate: '2026-12-06', version: 1, updatedAt: '2026-12-01T00:00:00Z' };

@@ -5,6 +5,8 @@ import LocationFieldShowcase from "@/components/bookings/LocationFieldShowcase";
 import BookingAdvanceNoticeShowcase from "@/components/bookings/BookingAdvanceNoticeShowcase";
 import BookingCalendarShowcase from "@/components/bookings/BookingCalendarShowcase";
 import BookingFlowShowcase from "@/components/bookings/BookingFlowShowcase";
+import BookingMapShowcase from "@/components/bookings/BookingMapShowcase";
+import BookingRouteShowcase from "@/components/bookings/BookingRouteShowcase";
 import {
   Alert,
   Button,
@@ -150,6 +152,12 @@ export default function ComponentShowcasePage() {
         </ShowcaseSection>
         <ShowcaseSection title="Booking calendars" description="Departure and return dates, minimum-date shortcuts, keyboard navigation and a birth-date picker with month and year selection.">
           <BookingCalendarShowcase />
+        </ShowcaseSection>
+        <ShowcaseSection title="Booking route map" description="Cebu empty state, verified pins, route geometry, loading and recoverable failures using booking-feature components.">
+          <BookingMapShowcase />
+        </ShowcaseSection>
+        <ShowcaseSection title="Guided route form" description="Readable selected addresses, optional stop details, a non-sticky preview and an optional larger map.">
+          <BookingRouteShowcase />
         </ShowcaseSection>
 
         <ShowcaseSection

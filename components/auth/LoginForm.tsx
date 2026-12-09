@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Alert, Button, FormField, Input } from "@/components/ui";
 
 import PasswordInput from "./PasswordInput";
@@ -80,6 +81,8 @@ export default function LoginForm({
         <PasswordInput id="password" name="password" autoComplete="current-password"
           placeholder="Enter your password" maxLength={1024} required disabled={isSubmitting} />
       </FormField>
+
+      <Link href="/auth/forgot-password" className="inline-flex min-h-11 items-center rounded-lg text-base font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Forgot password?</Link>
 
       {error && <Alert variant="danger">{error}</Alert>}
 

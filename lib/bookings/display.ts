@@ -38,9 +38,16 @@ export function formatCurrency(value: number, currency = "PHP"): string {
   }).format(value);
 }
 
-export function formatDuration(totalMinutes: number): string {
+export function formatDuration(totalMinutes: number, style: "compact" | "long" = "compact"): string {
   const hours = Math.floor(totalMinutes / 60);
   const minutes = Math.round(totalMinutes % 60);
+
+  if (style === "long") {
+    const parts = [];
+    if (hours) parts.push(`${hours} ${hours === 1 ? "hour" : "hours"}`);
+    if (minutes || !hours) parts.push(`${minutes} ${minutes === 1 ? "minute" : "minutes"}`);
+    return parts.join(" ");
+  }
 
   if (!hours) {
     return `${minutes} min`;

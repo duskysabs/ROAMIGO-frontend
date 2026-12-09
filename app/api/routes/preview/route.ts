@@ -14,6 +14,7 @@ export async function POST(request: Request) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ placeIds }),
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(15000)]),
     }));
   } catch (error) {
     return locationError(error);

@@ -10,7 +10,8 @@ async function compile(path, imports = {}) {
   return data(outputText.replace(/from (["'])([^"']+)\1/g, (match, _quote, name) => imports[name] ? 'from ' + JSON.stringify(imports[name]) : match));
 }
 const policy = await compile('../lib/bookings/advance-policy.ts');
-const { parseTripPricingBreakdown, isTripQuote, buildTripRequest } = await import(await compile('../lib/bookings/integration.ts', { './advance-policy': policy }));
+const mapUrl = await compile('../lib/bookings/route-map.ts');
+const { parseTripPricingBreakdown, isTripQuote, buildTripRequest } = await import(await compile('../lib/bookings/integration.ts', { './advance-policy': policy, './route-map': mapUrl }));
 const breakdown = { modelVersion: 'custom-trip-tariff-v1', vehicleTypeId: 'van', basePrice: '2500.00', minimumFare: '2500.00', includedDistanceKm: '40.00', includedMinutes: 240, ratePerKm: '25.00', ratePerHour: '200.00', distanceKm: '100.00', reservedMinutes: 480, excessDistanceKm: '60.00', excessMinutes: 240, distanceCharge: '1500.00', timeCharge: '800.00', minimumFareAdjustment: '0.00', total: '4800.00' };
 
 test('accepts a consistent server breakdown and rejects invalid evidence', () => {

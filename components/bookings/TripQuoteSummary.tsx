@@ -22,7 +22,7 @@ export default function TripQuoteSummary({ quote, busy, updating, error, uncerta
           <div><dt className="text-muted-foreground">Estimated drive</dt><dd className="mt-1 font-medium">{quote.estimatedDurationMinutes} minutes</dd></div>
         </dl>
         {quote.pricingBreakdown && <TripPricingBreakdown breakdown={quote.pricingBreakdown} />}
-        <p className="mt-3 text-xs text-muted-foreground">Valid until {new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }).format(new Date(quote.expiresAt))} (Philippine time).</p>
+        <p className="mt-3 text-xs text-muted-foreground">Valid until {new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short", hour12: true, timeZone: "Asia/Manila" }).format(new Date(quote.expiresAt))} (Philippine time, UTC+8).</p>
       </> : <p className="text-sm text-muted-foreground">{updating ? "Updating quotation..." : error ? "Quotation unavailable." : "Complete your schedule, vehicle and route to see your quotation. It updates automatically as you make changes."}</p>}
     </div>
     {error && !uncertain && <><Alert variant="warning">{error}</Alert><Button type="button" variant="outline" disabled={busy} onClick={onQuote}>Retry quotation</Button></>}

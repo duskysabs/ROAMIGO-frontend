@@ -18,6 +18,7 @@ type TripDatePickerProps = {
   invalid?: boolean;
   shortcut?: "today" | "earliest";
   minimumDateMessage?: string;
+  displayFormat?: "compact" | "long";
   onChange: (value: string) => void;
 };
 
@@ -35,10 +36,10 @@ function toDateValue(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-function formatDate(value: string) {
+function formatDate(value: string, displayFormat: "compact" | "long") {
   const date = parseDate(value);
   return date
-    ? new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(date)
+    ? new Intl.DateTimeFormat(displayFormat === "long" ? "en-GB" : undefined, { month: displayFormat === "long" ? "long" : "short", day: "numeric", year: "numeric" }).format(date)
     : "Select date";
 }
 
@@ -60,6 +61,7 @@ export default function TripDatePicker({
   invalid,
   shortcut = "today",
   minimumDateMessage,
+  displayFormat = "compact",
   onChange,
 }: TripDatePickerProps) {
   const today = useMemo(() => {
@@ -238,7 +240,7 @@ export default function TripDatePicker({
         ref={trigger}
         id={id}
         type="button"
-        aria-label={`${label}: ${value ? formatDate(value) : "Select date"}`}
+        aria-label={`${label}: ${value ? formatDate(value, displayFormat) : "Select date"}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? `${id}-calendar` : undefined}
@@ -253,7 +255,7 @@ export default function TripDatePicker({
         }}
         className={`${showLabel ? "mt-2" : ""} flex min-h-12 w-full items-center justify-between rounded-xl border border-border bg-background px-4 text-left text-base outline-none transition-colors hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-surface-warm disabled:opacity-70 sm:text-sm`}
       >
-        <span className={value ? "text-foreground" : "text-muted-foreground"}>{formatDate(value)}</span>
+        <span className={value ? "text-foreground" : "text-muted-foreground"}>{formatDate(value, displayFormat)}</span>
         <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 text-primary" fill="none" stroke="currentColor" strokeWidth="1.8">
           <path d="M7 3v3m10-3v3M4.5 9.5h15M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" />
         </svg>

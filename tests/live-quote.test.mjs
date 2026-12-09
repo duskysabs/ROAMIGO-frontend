@@ -18,9 +18,10 @@ async function harness() {
     export function clockClearTimeout(id){state.timers.delete(id)}
     export function tripRequest(path,init){return new Promise((resolve,reject)=>state.pending.push({path,init,resolve,reject}))}
     export const manilaDateTime=value=>new Date(value);export const instance=${++instance};`);
-  const integrationUrl = data(await compiled('../lib/bookings/integration.ts', () => mockUrl));
+  const mapUrl = data(await compiled('../lib/bookings/route-map.ts', () => mockUrl));
+  const integrationUrl = data(await compiled('../lib/bookings/integration.ts', path => path === './route-map' ? mapUrl : mockUrl));
   const boundaryUrl = data(`export {isTripQuote} from ${JSON.stringify(integrationUrl)};export {tripRequest} from ${JSON.stringify(mockUrl)};`);
-  const hookUrl = data(`import {clockSetTimeout as setTimeout,clockClearTimeout as clearTimeout} from ${JSON.stringify(mockUrl)};\n` + await compiled('../components/bookings/useLiveQuote.ts', path => path === 'react' ? mockUrl : boundaryUrl));
+  const hookUrl = data(`import {clockSetTimeout as setTimeout,clockClearTimeout as clearTimeout} from ${JSON.stringify(mockUrl)};\n` + await compiled('../components/bookings/useLiveQuote.ts', path => path === 'react' ? mockUrl : path === '@/lib/bookings/route-map' ? mapUrl : boundaryUrl));
   const { useLiveQuote } = await import(hookUrl);
   const { state } = await import(mockUrl);
   const errors = [];
@@ -75,4 +76,17 @@ test('invalid responses show a recoverable error, and retries request a fresh qu
   assert.equal(h.render().quote, null); assert.ok(h.render().error); assert.equal(h.errors.length, 1);
   h.render().refresh(); h.render(); const retry = h.fire(); h.state.pending[1].resolve(quote('valid')); await retry;
   assert.equal(h.render().quote.quoteId, 'valid'); assert.equal(h.render().error, null);
+});
+
+test('custom trip quotes require the matching authoritative route and metrics', async () => {
+  const route = { totalDistanceKm: '42', estimatedDurationMinutes: 90,
+    stops: ['pickup', 'dropoff'].map(placeId => ({ placeId, locationName: placeId, formattedAddress: placeId, latitude: 10.3, longitude: 123.9, serviceArea: 'CEBU_PH' })),
+    geometry: { type: 'LineString', coordinates: [[123.9, 10.3], [123.95, 10.35]] } };
+  for (const returned of [undefined, { ...route, totalDistanceKm: '43' }, { ...route, stops: [...route.stops].reverse() }, route]) {
+    const h = await harness();
+    h.props.request = JSON.stringify({ bookingType: 'CUSTOM_TRIP', routePlaceIds: ['pickup', 'dropoff'] });
+    h.render(); const task = h.fire(); h.state.pending[0].resolve({ ...quote('custom'), ...(returned ? { route: returned } : {}) }); await task;
+    if (returned === route) assert.deepEqual(h.render().quote.route, route);
+    else { assert.equal(h.render().quote, null); assert.ok(h.render().error); }
+  }
 });

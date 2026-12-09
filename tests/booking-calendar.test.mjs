@@ -77,6 +77,12 @@ test('birth-date calendars retain their initial month rather than opening at the
   assert.ok(nodes(tree).some(node => node.props?.children === 'Today'));
 });
 
+test('booking fields can display an unambiguous full month name', async () => {
+  const h = await harness({ value: '2099-12-12', displayFormat: 'long' });
+  const trigger = nodes(h.render()).find(node => node.props?.['aria-haspopup'] === 'dialog');
+  assert.equal(trigger.props['aria-label'], 'Departure: 12 December 2099');
+});
+
 test('arrow navigation crosses month boundaries without selecting a date', async t => {
   const previous = globalThis.document;
   globalThis.document = { body: {} };

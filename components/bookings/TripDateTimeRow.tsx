@@ -32,6 +32,7 @@ export default function TripDateTimeRow({ id, label, value, minDate, error, onCh
       <div className="mt-3 grid gap-4">
         <TripDatePicker id={`${id}-date`} label={label} value={date} min={minDate}
           shortcut="earliest"
+          displayFormat="long"
           minimumDateMessage={minDate ? `${label === "Return" ? "Return on or after" : "Departures start"} ${formatAdvanceDeparture(minDate)}.` : undefined}
           describedBy={errorId} invalid={Boolean(error)}
           onChange={(nextDate) => onChange(joinDateTime(nextDate, time))} />

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { isTripQuote, tripRequest, type TripQuote } from "@/lib/bookings/integration";
+import { parseQuotedMapRoute } from "@/lib/bookings/route-map";
 
 export function useLiveQuote({ request, endpoint, frozen, onError }: {
   request: string | null;
@@ -27,7 +28,10 @@ export function useLiveQuote({ request, endpoint, frozen, onError }: {
           body: request, signal: controller.signal,
         });
         if (!isTripQuote(body) || Date.parse(body.expiresAt) <= Date.now()) throw new Error("A current quotation could not be prepared. Please retry.");
-        if (active) setResult({ request, quote: body });
+        const input = JSON.parse(request) as { bookingType?: string; routePlaceIds?: string[] };
+        const route = input.bookingType === "CUSTOM_TRIP" ? parseQuotedMapRoute(body, input.routePlaceIds ?? []) : null;
+        if (input.bookingType === "CUSTOM_TRIP" && !route) throw new Error("The quoted route could not be verified. Please retry the quotation.");
+        if (active) setResult({ request, quote: route ? { ...body, route } : body });
       } catch (error) {
         if (!active) return;
         setFailure({ request, error: error instanceof Error ? error.message : "Quotation unavailable. Please retry." });

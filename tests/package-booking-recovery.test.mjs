@@ -25,7 +25,8 @@ async function harness() {
     export const Alert='alert',Button='button',FormField='field',Textarea='textarea';
     export default function Component(){}; export const instance=${++instance};`);
   const jsxUrl = data('export const jsx=(type,props)=>({type,props});export const jsxs=jsx;');
-  const integrationUrl = await compile('../lib/bookings/integration.ts', () => mockUrl);
+  const mapUrl = await compile('../lib/bookings/route-map.ts', () => mockUrl);
+  const integrationUrl = await compile('../lib/bookings/integration.ts', name => name === './route-map' ? mapUrl : mockUrl);
   const wizardUrl = await compile('../components/tour-packages/BookingWizard.tsx', name => name === 'react/jsx-runtime' ? jsxUrl : name === '@/lib/bookings/integration' ? integrationUrl : mockUrl);
   const { default: Wizard } = await import(wizardUrl);
   const { state } = await import(mockUrl);

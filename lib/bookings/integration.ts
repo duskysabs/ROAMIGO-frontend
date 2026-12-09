@@ -1,12 +1,11 @@
 import type { CustomTripDraft, TripLocation } from "./types";
 import { manilaDateTime } from "./advance-policy";
+import { parseMapRoute, validRouteMetrics, type MapRoute, type RouteMetrics } from "./route-map";
 
-export type RoutePreview = {
-  totalDistanceKm: string;
-  estimatedDurationMinutes: number;
-};
+export type RoutePreview = RouteMetrics;
 
 export type TripQuote = RoutePreview & {
+  route?: MapRoute;
   quoteId: string;
   currency: "PHP";
   finalQuotedPrice: string;
@@ -54,12 +53,12 @@ export function parseLocation(value: unknown): TripLocation | null {
     formattedAddress: value.formattedAddress,
     latitude: value.latitude,
     longitude: value.longitude,
+    ...(value.serviceArea === "CEBU_PH" ? { serviceArea: "CEBU_PH" as const } : {}),
   };
 }
 
 export function isRoutePreview(value: unknown): value is RoutePreview {
-  return record(value) && nonnegativeDecimal(value.totalDistanceKm) &&
-    typeof value.estimatedDurationMinutes === "number" && Number.isSafeInteger(value.estimatedDurationMinutes) && value.estimatedDurationMinutes >= 0;
+  return validRouteMetrics(value);
 }
 
 export function isTripQuote(value: unknown): value is TripQuote {
@@ -69,6 +68,7 @@ export function isTripQuote(value: unknown): value is TripQuote {
     const breakdown = parseTripPricingBreakdown(quote.pricingBreakdown);
     if (!breakdown || Number(breakdown.total) !== Number(quote.finalQuotedPrice) || Number(breakdown.distanceKm) !== Number(quote.totalDistanceKm)) return false;
   }
+  if (quote.route !== undefined && !parseMapRoute(quote.route)) return false;
   return typeof quote.quoteId === "string" && Boolean(quote.quoteId) &&
     quote.currency === "PHP" && nonnegativeDecimal(quote.finalQuotedPrice) &&
     typeof quote.expiresAt === "string" && Number.isFinite(Date.parse(quote.expiresAt));

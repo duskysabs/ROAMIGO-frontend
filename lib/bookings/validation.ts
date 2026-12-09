@@ -1,5 +1,6 @@
 import type { CustomTripDraft, TripErrors, VehicleTypeOption } from "./types";
 import { bookingNotes } from "./integration";
+import { isCebuLocation } from "./route-map";
 import { advanceNotice, manilaDateTime, type BookingAdvancePolicy } from "./advance-policy";
 
 export function validateTripDetails(
@@ -43,6 +44,7 @@ export function validateTripRoute(draft: CustomTripDraft): TripErrors {
     if (!stop.searchText.trim()) errors[stop.id] = "Enter a location or address.";
     else if (stop.searchText.trim().length > 255) errors[stop.id] = "Use 255 characters or fewer.";
     else if (!stop.location?.placeId) errors[stop.id] = "Choose a location from the suggestions.";
+    else if (!isCebuLocation(stop.location)) errors[stop.id] = "Choose this location again from the Cebu, Philippines suggestions.";
     if (stop.activity.length > 255) errors[`${stop.id}-activity`] = "Use 255 characters or fewer.";
     if (stop.plannedStopMinutes !== null && (!Number.isSafeInteger(stop.plannedStopMinutes) || stop.plannedStopMinutes < 0 || stop.plannedStopMinutes > 1440)) {
       errors[`${stop.id}-minutes`] = "Enter a whole number of minutes from 0 to 1,440.";

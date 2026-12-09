@@ -121,7 +121,7 @@ export default function BookingWizard({ tourPackage, vehicleTypes, operator }: {
 
   if (booking) return <div className="mx-auto max-w-3xl space-y-4"><Alert variant="success" title="Booking request received">Your request has been recorded. Payment and final assignment are handled separately.</Alert><Button href={operator ? "/accounting/payments" : `/my-bookings/${booking.id}?checkout=ready`}>{operator ? "Open payment review" : "Continue to booking"}</Button></div>;
   const index = step === "customize" ? 0 : step === "route" ? 1 : 2;
-  return <div className="mx-auto max-w-3xl">
+  return <div className={`mx-auto ${step === "customize" ? "max-w-3xl" : "max-w-5xl"}`}>
     <BookingProgress currentIndex={index} />
     <form noValidate onSubmit={continueBooking} className="rounded-2xl border border-border bg-background p-5 sm:p-8">
       <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">{step === "customize" ? "Trip Details" : step === "route" ? "Route and Stops" : "Review Your Trip"}</h2>
@@ -144,7 +144,7 @@ export default function BookingWizard({ tourPackage, vehicleTypes, operator }: {
           </section>
           <FormField htmlFor="specialRequests" label="Special requests" optional error={errors.specialRequests}><Textarea id="specialRequests" maxLength={2000} value={draft.specialRequests} onChange={event => setDraft({ ...draft, specialRequests: event.target.value })} /></FormField>
         </div>}
-        {step === "review" && <TripReviewStep draft={tripDraft} vehicleTypes={vehicleTypes} fixedRoute useManilaTime={!operator} disabled={isSubmitting || uncertain} onEdit={next => edit(next === "details" ? "customize" : "route")} />}
+        {step === "review" && <TripReviewStep draft={tripDraft} vehicleTypes={vehicleTypes} fixedRoute map={<RouteMap stops={routeStops.flatMap(stop => stop.location ? [stop.location] : [])} />} useManilaTime={!operator} disabled={isSubmitting || uncertain} onEdit={next => edit(next === "details" ? "customize" : "route")} />}
       </fieldset>
       <TripQuoteSummary operatorMode={Boolean(operator)} review={step === "review"} quote={quote} busy={isSubmitting || (notice.blocked && !uncertain)} updating={live.updating} error={live.error} uncertain={uncertain} onQuote={live.refresh} onSubmit={submitBookingRequest} />
       {requestError && <Alert variant="danger" className="mt-5">{requestError}</Alert>}

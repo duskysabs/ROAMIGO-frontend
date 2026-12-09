@@ -58,7 +58,33 @@ Administrators manage the policy at `/admin/booking-policy` through existing Pag
 
 The customer notice uses the shared informational Alert with a short advance-notice message and a separately labelled, human-readable earliest departure. Philippine time is explained once. Departure and return inputs are grouped with existing Card components. The booking notice ready, loading and unavailable states are available in `/component-showcase`, including a working retry example. No global component APIs or design tokens were changed.
 
+In Custom Trip, the normal advance-notice reminder is shown only on Trip Details. Loading and policy-unavailable messages remain visible on later steps when they affect progression. Policy rejection messages still return the customer to date selection without discarding route or passenger details.
+
 Verification for this feature: automated tests, lint, type checks, builds and browser validation have not been run.
+
+### Route map preview
+
+`BookingMapPreview`, `BookingMapCanvas` and `useRoutePreview` are booking-feature components, not a second global design system. They reuse Card, Alert and Button without changing those APIs. Route and review steps use `max-w-5xl`, with slightly more width given to location fields beside the map on desktop and above it on mobile; Trip Details stays compact. The preview stays in normal page flow, not sticky positioning. Autocomplete suggestions remain above the isolated map stacking context. The embedded map uses a bounded 256px height on mobile and 288px on larger screens. Duplicate address details are available through a native expandable section rather than an always-expanded list.
+
+Only verified locations become pins. Pickup uses an outlined location icon, drop-off uses a flag and intermediate stops stay numbered. Form icons and map glyphs share the booking-feature `route-icons.ts` definitions through `RouteLocationIcon` and safe DOM marker construction. Map markers use an anchored pin silhouette, with a text legend and full accessible location labels. These examples appear in the existing booking map showcase. No globally shared icon APIs are changed. Road geometry and metrics come from the same backend response. Editing ordered location IDs immediately hides stale route data; requests are debounced, cancelled and version guarded. Review uses the normalized route returned with the quotation, not an independently recalculated line. Map or tile failure does not block backend route validation or discard form values.
+
+The map is draggable immediately with pinch zoom and keyboard controls. Mouse-wheel zoom stays disabled so desktop page scrolling is not captured. Lock map disables pointer panning and touch zoom for customers who prefer to scroll through the map area; Unlock map restores them. Leaflet CSS is imported in the root layout. Text route lists remain available outside the map. Setup, provider attribution, deployment order and verification commands are documented in `docs/BOOKING_MAP.md`. `/component-showcase` includes labelled synthetic examples through `BookingMapShowcase`. No automated checks or browser verification have been run for issue #61 yet.
+
+Map bounds use fractional zoom levels and account for marker height. Nearby markers form a labelled place-count group at the current zoom rather than overlapping or moving individual coordinates. Selecting a group zooms to its locations and exposes their text details; coincident locations remain available in the group popup. Show all locations/Show entire route restores the whole selection. Locking changes interaction handlers without resetting the map view, and resizing refreshes tiles without refitting the viewport. Incomplete-route guidance explains that empty intermediate stops must be selected or removed before drawing the road route.
+
+All Custom Trip location roles are Cebu-only. Search and authoritative place-ID resolution validate provider administrative metadata on the backend, including the independent cities of Cebu, Mandaue and Lapu-Lapu. The frontend requires the returned `serviceArea: CEBU_PH` marker and sane Cebu coordinates before displaying pins or accepting a selection. Older selections retain their text but must be chosen again. The search rectangle and map pan limits are presentation safeguards, not substitutes for backend validation.
+
+### Guided route form
+
+LocationField displays verified selections as a short name plus a wrapping full address and a labelled Change location button. Changing a location clears its selected ID and focuses the search input. Selecting a suggestion focuses the replacement Change location control. Search suggestions show both the short name and full address. Status announcements remain available without repeating a visible confirmation beneath every selected card.
+
+TripRouteStep uses conversational field labels and a single Cebu search instruction. Optional stop activity and time fields are inside native details disclosures. Values remain in the draft when collapsed; validation errors open the applicable disclosure. TripField's opt-in `readable` setting increases booking-feature labels and errors without changing existing consumers' sizing. Route inputs and supporting text use 16px text; selected names use 18px text. Existing shared Button, Input, Card and Alert APIs and global tokens are unchanged.
+
+View larger map opens the booking-specific BookingMapDialog, using a native modal dialog, shared Button and the existing map canvas. Escape and Close map dismiss it; cleanup restores page scrolling and prior focus. Form editing is not dependent on the map. Show entire route restores the overview, and Lock map remains available for touch scrolling. Endpoint symbols and intermediate stop numbers are consistent in form, map and review.
+
+Booking date rows opt into TripDatePicker's long display format, such as `12 December 2026`; birth-date consumers keep their existing compact display. Review and quotation expiry explicitly identify Philippine time (UTC+8). Map driving-time summaries use the opt-in long duration format, while existing compact consumers are unchanged. No family-specific notes guidance or service promises are added.
+
+BookingRouteShowcase adds working selected-address, change-location, stop-disclosure and error examples under `/component-showcase`, using local synthetic search results. Existing calendar and map showcase sections exercise the long-date and larger-map features. Regression cases are in booking-route-ui.test.mjs, booking-calendar.test.mjs and route-map.test.mjs. Tests, lint, type checks, builds, browser checks and 200% zoom checks are not run for this UI update.
 
 ### Calendar interaction
 
@@ -76,7 +102,7 @@ Reuse `TripDatePicker` for all date fields. Booking consumers opt into `shortcut
 
 ### Booking review and payment
 
-- Both forms use `BookingProgress`, `TripDetailsStep`, `TripReviewStep` and `TripQuoteSummary` in a centered `max-w-3xl` form. Packages derive estimated return from their duration and show a fixed itinerary separately from the requested meeting point.
+- Both forms use `BookingProgress`, `TripDetailsStep`, `TripReviewStep` and `TripQuoteSummary`. Details stay within `max-w-3xl`; route and review expand to `max-w-5xl`. Packages derive estimated return from their duration and show a fixed itinerary separately from the requested meeting point.
 - `useLiveQuote` waits 600 ms after a valid request snapshot changes. It aborts obsolete requests, ignores late results, hides prices that do not match the current draft and refreshes expired quotes. Quoting keeps the fields interactive. Errors provide an explicit retry. Quote updates pause during submission and uncertain-result recovery so the original quote and idempotency key remain available.
 - The quote card reserves space for its price and route metrics. Amounts use tabular numerals. Customers confirm the current quote before choosing Proceed to payment. A changed quote requires confirmation again.
 - The created booking determines whether checkout is available. Payment review blocks checkout. The checkout confirmation repeats the total and explains the test environment before opening PayMongo. Checkout requests have a timeout and retain conservative reload recovery after an uncertain response.
@@ -84,7 +110,7 @@ Reuse `TripDatePicker` for all date fields. Booking consumers opt into `shortcut
 - `Dialog` is exported from `components/ui`. It uses native modal focus containment, a labelled heading, Escape and a visible Close control, viewport-constrained scrolling and focus restoration. A pending command can temporarily disable dismissal.
 - `TripTimePicker` opens this dialog with a radial clock, separate hour/minute modes, AM/PM, exact numeric input and Apply/Cancel. Clock controls support arrow-key focus movement. Editing stays local until Apply. Time changes do not animate.
 - `BookingStatusBadge` uses informational tokens for active trip states, success for paid/completed, warning for pending/review, danger for failed/rejected/blocked, and neutral for cancelled/expired/unknown. Every pill includes a text label.
-- `RouteMap` uses Leaflet and OpenStreetMap tiles with attribution. It shows numbered stop locations on custom review, package itinerary and booking details, including dispatched bookings. It does not claim live tracking or road routing. Ordered stop text remains available when map loading fails.
+- Custom review uses the verified road route returned with its current quotation through `BookingMapPreview`. `RouteMap` reuses `BookingMapCanvas` for saved stop coordinates in package itineraries and booking details, including dispatched bookings. It does not claim live tracking or road routing. Ordered stop text remains available when map loading fails. Draft selections still require the verified service-area marker; saved locations are geographically bounded for display.
 - `/component-showcase` includes the real clock, quotation states, customer status pills and dialog through `BookingFlowShowcase`.
 - `TripPricingBreakdown` is a booking-feature composition reused by the quote panel and booking details. It displays the server's base price, included allowances, excess distance/time charges, minimum-fare adjustment and service total. The showcase uses explicitly labelled illustrative rates. The Admin pricing workspace reuses its existing fields, cards and activation dialog for complete per-category rate cards and a separate package surcharge. See `ADMIN_PRICING.md` for rollout requirements.
 
@@ -98,6 +124,10 @@ Verification for these changes: tests, lint, type checks and production build ar
 - Call out intentional deviations from this guide.
 - Run the repository lint and build commands before merge.
 - Avoid mixing a broad redesign with unrelated feature work.
+
+## Password recovery
+
+Authentication recovery reuses existing Alert, Button, Card, FormField, Input and PasswordInput components. RecoveryPanel is an auth-feature composition, not a new global component. Forgot password links are available from the shared customer/staff login form. The public request page uses a generic confirmation; the reset page distinguishes explicit link verification, new-password entry, success, invalid/expired links and uncertain updates. Controls remain labelled and keyboard accessible. No new global UI APIs or tokens are introduced. See `docs/PASSWORD_RECOVERY.md` for required Supabase setup, security boundaries and unexecuted checks.
 
 ## Operations navigation
 

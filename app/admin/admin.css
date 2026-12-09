@@ -7,8 +7,8 @@
 .staff-portal.admin-portal .staff-page-heading p { font-size: 14px; line-height: 1.7; max-width: 68ch; margin-top: 10px; }
 .staff-portal.admin-portal :is(.admin-card, .staff-panel) { border-radius: 14px; border-color: var(--border); box-shadow: none; min-width: 0; }
 .staff-portal.admin-portal .admin-card { padding: 24px; }
-.staff-portal.admin-portal :is(h2, .staff-panel-head h2) { font-size: 17px; line-height: 1.4; letter-spacing: -.2px; }
-.staff-portal.admin-portal h3 { font-size: 16px; line-height: 1.4; }
+.staff-portal.admin-portal .staff-content :is(h2, .staff-panel-head h2) { font-size: 17px; line-height: 1.4; letter-spacing: -.2px; }
+.staff-portal.admin-portal .staff-content h3 { font-size: 16px; line-height: 1.4; }
 .staff-portal.admin-portal :is(.staff-button, button[type=submit]) { min-height: 44px; padding: 11px 16px; font-size: 13px; line-height: 1.4; white-space: normal; }
 .staff-portal.admin-portal label { display: block; font-size: 13px; line-height: 1.5; font-weight: 600; }
 .staff-portal.admin-portal label > :is(input, select) { display: block; margin-top: 8px; }
@@ -59,6 +59,10 @@
 .admin-pagination p span { margin-left: 14px; color: var(--muted-foreground); }
 .admin-pagination > div { display: flex; gap: 10px; }
 .admin-loading { padding: 40px 24px; background: var(--background); border: 1px solid var(--border); border-radius: 12px; color: var(--muted-foreground); }
+.admin-integrations { display: grid; gap: 24px; min-width: 0; }
+.admin-integrations > button { justify-self: start; }
+.admin-integration-record > p { margin-top: 8px; overflow-wrap: anywhere; }
+.admin-integration-record > button { margin-top: 16px; }
 
 /* Native dialogs contain editor focus without pushing records off the page. */
 .staff-portal.admin-portal dialog { width: min(780px, calc(100vw - 40px)); max-width: 780px; max-height: calc(100dvh - 48px); padding: 28px; border-radius: 16px; font-size: 14px; overscroll-behavior: contain; }

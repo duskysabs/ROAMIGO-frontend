@@ -106,5 +106,11 @@ are unchanged. This update adds no backend or Driver-repository changes.
 
 Validation uses a local production build and an isolated synthetic backend.
 It covers desktop and phone presentation and interactions; it does not verify
-live operational mutations or constitute a deployed Render release. See
+live operational mutations or constitute a deployed Render release. All 172
+frontend tests, lint and the production build pass after combining the UI
+changes with partner integrations. Browser checks cover 1440, 1024, 760, 390
+and 320px layouts, booking detail dialogs, URL filter return navigation,
+empty/error/retry states, customer selection, and both booking types' initial
+forms and time dialogs. No live quote, checkout or booking submission is
+claimed by these checks. See
 ADMIN_WORKSPACE.md for the administrator verification scope.

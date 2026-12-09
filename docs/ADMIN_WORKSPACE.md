@@ -55,11 +55,16 @@ preview. Confirmations reuse the shared Dialog, including its busy state and
 focus handling.
 
 Verification for this redesign: lint, production build (including TypeScript)
-and all 168 automated tests passed, including named-search access checks. Browser checks use the production
+and all 172 automated tests passed after integrating the partner-key changes,
+including named-search access and partner-key access checks. Browser checks use the production
 frontend with an isolated synthetic backend, not live operational mutations.
 They cover all eight administrator pages at 1440, 1024, 760, 390 and 320 pixels,
 create dialogs, record-action dialogs, expanded details, search empty states,
 conditional payment fields, confirmation layout, and mobile navigation. No page
 or editor overflow or browser errors were observed. This verifies presentation
 and interactions; it does not establish live backend mutation behavior or a
-deployed Render release.
+deployed Render release. Follow-up interaction checks verify external footer
+validation, keyboard navigation and focus restoration, named-picker pagination,
+selection retention after empty/error results, retry and UUID serialization,
+explicit pairing removal, and route stop controls. These submissions use only
+the isolated synthetic backend.

@@ -5,10 +5,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Button from '@/components/ui/button';
 import { Alert } from '@/components/ui';
 import Dialog from '@/components/ui/dialog';
+import BookingCalendar from './BookingCalendar';
 import { Badge, Empty, Modal, PageHeading, Panel, Stats } from '@/components/staff/StaffUI';
 import { csvCell } from '@/lib/staff/data';
 import { manilaMonth } from '@/lib/staff/workspace';
-import { bookingActivityGroups, bookingGuidance, recordsPageNumber, recordsReturnPath, calendarDays, parseRecords, recordsForDay, type OperationsRecord, type RecordResource, type RecordsPage } from '@/lib/operations/records';
+import { bookingActivityGroups, bookingGuidance, recordsPageNumber, recordsReturnPath, manilaDate, parseRecords, type OperationsRecord, type RecordResource, type RecordsPage } from '@/lib/operations/records';
 import { presentOperationsField } from '@/lib/operations/presentation';
 
 const titles: Record<RecordResource,string> = {bookings:'Bookings',calendar:'Calendar',payments:'Payment records',balances:'Customer Balances',refunds:'Refunds',reports:'Reports','finance-reports':'Collection reports'};
@@ -63,12 +64,10 @@ export function BookingRecord({id, onClose, returnTo}: {id:string;onClose?:()=>v
 }
 
 function Calendar({month,rows,open}: {month:string;rows:OperationsRecord[];open:(id:string)=>void}) {
-  const days=calendarDays(month),offset=new Date(`${month}-01T00:00:00Z`).getUTCDay();
-  return <div className="operations-calendar-scroll"><div className="operations-calendar" role="group" aria-label={`Booking calendar ${month}`}>
-    {['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map(day=><div className="operations-calendar-weekday" key={day}><abbr title={day}>{day.slice(0,3)}</abbr></div>)}
-    {Array.from({length:offset},(_,index)=><div className="operations-calendar-blank" key={`blank-${index}`} aria-hidden="true"/>)}
-    {days.map(day=><section className="operations-calendar-day" key={day} aria-label={day}><h3><time dateTime={day}>{Number(day.slice(-2))}</time></h3>{recordsForDay(rows,day).map(row=><button type="button" className="operations-calendar-event" key={row.id} onClick={()=>open(row.bookingId||row.id)}><strong>{row.fields.Customer}</strong><span>{row.fields.Route||'Booking'}</span><small>{row.fields.Status.replaceAll('_',' ')}</small></button>)}</section>)}
-  </div></div>;
+  const params=useSearchParams(),pathname=usePathname();
+  const today=manilaDate(new Date().toISOString());
+  const selectedDay=params.get('day') || (today.startsWith(month) ? today : month+'-01');
+  return <BookingCalendar month={month} rows={rows} open={open} selectedDay={selectedDay} onSelectDay={day=>{const next=new URLSearchParams(params.toString());next.set('day',day);window.history.replaceState(null,'',pathname+'?'+next);}} />;
 }
 
 export default function RecordsWorkspace({resource, initialView='all', initialSearch='', customerId='', navigation}:{resource:RecordResource;initialView?:string;initialSearch?:string;customerId?:string;navigation?:ReactNode}) {
@@ -120,9 +119,10 @@ export default function RecordsWorkspace({resource, initialView='all', initialSe
   const columns=data?.rows[0]?(summaryColumns[resource]||Object.keys(data.rows[0].fields)):[];
   const open=(row:OperationsRecord)=>row.bookingId&&['bookings','calendar','balances'].includes(resource)?setBooking(row.bookingId):setSelected(row);
   const totalCounts=report?data?.rows.reduce((total,row)=>total+Number(row.fields.Bookings||row.fields.Transactions||0),0)||0:0;
-  return <div className="operations-records" aria-busy={loading}>
+  return <div className="operations-records operations-workspace" aria-busy={loading}>
     <PageHeading title={titles[resource]} description={descriptions[resource]} action={resource==='bookings'?<Button href="/staff/bookings/new">Create face-to-face booking</Button>:undefined}/>
     {navigation}
+    {customerId && <div className="operations-action-buttons"><Button variant="outline" href={params.get('customerReturnTo')?.startsWith('/staff/customers?') ? recordsReturnPath(params.get('customerReturnTo')) : '/staff/customers'}>Back to customer directory</Button></div>}
     <div className="staff-filter-bar operations-record-filters">{customerId&&<Button href="/staff/bookings" variant="outline">Show all customers</Button>}
       {period?<label>Month<input type="month" value={month} onChange={event=>{if(event.target.value)updateFilters({month:event.target.value,page:null});}}/></label>:<label>Search customer or booking<input value={search} placeholder="Name or full booking reference" maxLength={100} onChange={event=>{updateFilters({search:event.target.value,page:null});}}/></label>}
       {resource==='payments'&&<label>Payment status<select value={view} onChange={event=>{updateFilters({status:event.target.value,page:null});}}><option value="all">All records</option><option value="pending">Pending payments</option><option value="history">Payment history</option></select></label>}
@@ -142,7 +142,7 @@ export default function RecordsWorkspace({resource, initialView='all', initialSe
         {!report&&<div className="staff-pagination"><span>Page {page} of {Math.max(1,Math.ceil(data.total/30))}</span><div><Button variant="outline" size="sm" disabled={page===1} onClick={()=>updateFilters({page:String(page-1)})}>Previous</Button><Button variant="outline" size="sm" disabled={page*30>=data.total} onClick={()=>updateFilters({page:String(page+1)})}>Next</Button></div></div>}
       </Panel>
     </>}
-    {selected&&<Modal title="Record details" onClose={()=>setSelected(null)}><RecordFields row={selected}/>{selected.bookingId&&<div className="staff-form-pad"><Button onClick={()=>{setBooking(selected.bookingId!);setSelected(null);}}>Open booking & activity</Button></div>}</Modal>}
+    {selected&&<Modal title="Record details" onClose={()=>setSelected(null)} footer={<>{selected.bookingId&&<Button onClick={()=>{setBooking(selected.bookingId!);setSelected(null);}}>Open booking & activity</Button>}<Button variant="outline" onClick={()=>setSelected(null)}>Close details</Button></>}><RecordFields row={selected}/></Modal>}
     {booking&&<BookingRecord key={booking} id={booking} returnTo={returnTo} onClose={()=>setBooking(null)}/>}
   </div>;
 }

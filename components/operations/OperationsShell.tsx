@@ -8,6 +8,7 @@ import LogoutButton from "@/components/auth/LogoutButton";
 import StaffIcon from "@/components/staff/StaffIcon";
 import { useMobileNavigation } from "@/components/staff/useMobileNavigation";
 import type { SessionUser } from "@/lib/auth/types";
+import './workspace.css';
 import { isOperationsLinkActive, operationsInboxHref, operationsNavigation, type OperationsSection } from "@/lib/operations/navigation";
 
 type Props = {

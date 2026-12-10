@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/button";
 import {
@@ -42,6 +42,7 @@ export default function BookingReviewDetails({ id, actorUserId, isAdmin }: { id:
   const [claimBusy, setClaimBusy] = useState(false);
   const [formError, setFormError] = useState("");
   const [rejecting, setRejecting] = useState(false);
+  const rejectionFormId = useId();
   const [staleOffer, setStaleOffer] = useState(false);
 
   useEffect(() => {
@@ -263,15 +264,11 @@ export default function BookingReviewDetails({ id, actorUserId, isAdmin }: { id:
         </Panel>
       </div>
     </div>
-    {rejecting ? <Modal title="Reject booking review" onClose={() => { setRejecting(false); setFormError(""); }}>
-      <form className="staff-form-pad" onSubmit={submitRejection}>
+    {rejecting ? <Modal title="Reject booking review" busy={saving} onClose={() => { setRejecting(false); setFormError(""); }} footer={<><Button type="submit" form={rejectionFormId} disabled={saving}>{saving ? 'Rejecting...' : 'Reject review'}</Button><Button type="button" variant="outline" disabled={saving} onClick={() => { setRejecting(false); setFormError(''); }}>Back</Button></>}>
+      <form id={rejectionFormId} className="staff-form-pad operations-form-stack" onSubmit={submitRejection}>
         <p>{review.requiresPaymentReview ? "Decline this after-cutoff request only after reviewing it. The Customer will be notified of your reason." : "Reject this review only when a suitable outsourced vehicle and driver cannot be secured. The customer will be notified."}</p>
         <label>Reason<textarea name="reason" required maxLength={2000} rows={5} placeholder="Explain why the request cannot be fulfilled." /></label>
         {formError ? <p className="staff-error" role="alert">{formError}</p> : null}
-        <div className="staff-modal-actions">
-          <Button type="button" variant="outline" className="staff-button" disabled={saving} onClick={() => { setRejecting(false); setFormError(""); }}>Back</Button>
-          <Button type="submit" className="staff-button" disabled={saving}>{saving ? "Rejecting..." : "Reject review"}</Button>
-        </div>
       </form>
     </Modal> : null}
   </>;

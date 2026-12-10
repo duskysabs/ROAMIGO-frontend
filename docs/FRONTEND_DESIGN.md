@@ -148,6 +148,29 @@ Administration, Booking and Accounting use the feature-level `OperationsShell` w
 
 `RecordsWorkspace` and `WorkspaceViews` are feature compositions of existing Button, Alert, StaffUI Panel/Modal/Badge/Stats and labelled tables. They own the calendar, drill-down and report layout rather than adding globally shared components. Payment deadline badges use warning for Due within 3 days and danger for Overdue; both are represented in OperationsUIShowcase. See OPERATIONS_RECORDS.md for data semantics and verification status.
 
+Operational directories, accounting queues and record pages share the scoped
+`components/operations/workspace.css` composition: readable fields, wrapping
+actions, 44px controls and consistent heading/filter/content order. Fleet and
+Customer cards use `WorkspaceCards` and `WorkspaceFields`; notifications use
+`NotificationInbox`. These reuse the existing Card, Button, Badge and semantic
+tokens. Below 760px, the booking calendar presents a daily agenda with explicit
+day navigation and booking actions. Desktop retains the month view.
+
+`StaffUI.Modal` delegates to the shared native `Dialog`, keeping its existing
+title, children, onClose and wide API. Optional busy and footer props provide
+pending-action dismissal protection and fixed actions. The default footer is
+Close details. Forms with footer submit buttons use a stable form ID. Use
+explicit Close or Escape to dismiss, and preserve focus when refreshed rows
+replace the original trigger. OperationsUIShowcase includes default/wide long
+dialogs, simulated saving, directory and notification examples.
+
+The receipt booking picker is an accounting-feature composition using existing
+booking reads. Show the customer's name, schedule, route and full quote before
+receipt evidence; retain selection through search errors. The operator enters
+the exact amount. See OPERATIONS_RECORDS.md for URL-state conventions,
+verification and the boundary between presentation checks and live financial
+verification.
+
 ## Partner integrations
 
 Admin Integrations reuses the portal shell and existing PageHeading, Card, Button, Input, FormField, Alert, EmptyState and Dialog. Read-only catalog keys have explicit expiry, a one-time secret view, usage metadata and named revocation confirmation. No shared component APIs changed. See docs/ADMIN_INTEGRATIONS.md for access boundaries and rollout. Browser, mobile and keyboard checks are not run for this addition.

@@ -10,7 +10,7 @@ async function harness(file, props) {
     export function useState(initial){const index=state.index++;if(!(index in state.values))state.values[index]=typeof initial==='function'?initial():initial;return [state.values[index],value=>{state.values[index]=typeof value==='function'?value(state.values[index]):value}];}
     export function useRef(initial){const index=state.refIndex++;return state.refs[index]??(state.refs[index]={current:initial});}
     export const useEffect=()=>{};export const useRouter=()=>({replace:()=>{},refresh:()=>{}});
-    export const formatCurrency=value=>String(value);export const Button='button',Alert='alert';export default function Component(){};export const instance=${++instance};`);
+    export const formatCurrency=value=>String(value);export const formatDuration=value=>String(value)+' minutes';export const Button='button',Alert='alert';export default function Component(){};export const instance=${++instance};`);
   const jsxUrl = data('export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment=Symbol.for("react.fragment");');
   const source = await readFile(new URL('../components/bookings/' + file, import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } });
@@ -57,6 +57,39 @@ test('each new quote requires explicit confirmation before proceeding', async ()
   assert.equal(button(h.render(), 'Proceed to payment').props.disabled, true);
   h.props.quote = null; h.props.updating = true;
   assert.equal(button(h.render(), 'Proceed to payment').props.disabled, true);
+});
+
+test('quotation updates block confirmation and submission without hiding the current total', async () => {
+  const quote = { quoteId: 'current', finalQuotedPrice: '3700', totalDistanceKm: '42', estimatedDurationMinutes: 90, expiresAt: '2099-12-31T00:00:00Z' };
+  const h = await harness('TripQuoteSummary.tsx', { quote, busy: false, updating: false, error: null, uncertain: false, review: true, onQuote() {}, onSubmit() {} });
+  nodes(h.render()).find(node => node.props?.type === 'checkbox').props.onChange({ target: { checked: true } });
+  assert.equal(button(h.render(), 'Proceed to payment').props.disabled, false);
+  h.props.updating = true;
+  assert.equal(button(h.render(), 'Proceed to payment').props.disabled, true);
+  assert.equal(nodes(h.render()).find(node => node.props?.type === 'checkbox').props.disabled, true);
+  assert.ok(nodes(h.render()).some(node => node.props?.children === '3700'));
+});
+
+test('uncertain quotations retain recovery actions without requiring another confirmation', async () => {
+  let retried = 0;
+  const h = await harness('TripQuoteSummary.tsx', { quote: null, busy: false, updating: false, error: null, uncertain: true, review: true, onQuote() {}, onSubmit() { retried++; } });
+  assert.equal(nodes(h.render()).some(node => node.props?.type === 'checkbox'), false);
+  button(h.render(), 'Retry same submission').props.onClick();
+  assert.equal(retried, 1);
+  assert.equal(button(h.render(), 'Check my bookings').props.target, '_blank');
+  h.props.busy = true;
+  assert.equal(button(h.render(), 'Checking request...').props.disabled, true);
+});
+
+test('quotation price breakdown remains available inside a collapsed disclosure', async () => {
+  const breakdown = { modelVersion: 'custom-trip-tariff-v1' };
+  const quote = { quoteId: 'current', finalQuotedPrice: '3700', totalDistanceKm: '42', estimatedDurationMinutes: 90, expiresAt: '2099-12-31T00:00:00Z', pricingBreakdown: breakdown };
+  const h = await harness('TripQuoteSummary.tsx', { quote, busy: false, updating: false, error: null, uncertain: false, review: true, onQuote() {}, onSubmit() {} });
+  const details = nodes(h.render()).find(node => node.type === 'details');
+  assert.ok(details);
+  assert.notEqual(details.props.open, true);
+  assert.ok(nodes(details).some(node => node.type === 'summary' && node.props.children === 'View price breakdown'));
+  assert.ok(nodes(details).some(node => node.props?.breakdown === breakdown));
 });
 
 test('checkout result is based on payment evidence, with unknown states distinct from pending', async () => {

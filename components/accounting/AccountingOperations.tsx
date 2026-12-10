@@ -10,6 +10,7 @@ import Input from "@/components/ui/input";
 import Dialog from "@/components/ui/dialog";
 import { Badge, PageHeading, Panel } from "@/components/staff/StaffUI";
 import ReceiptBookingPicker from "./ReceiptBookingPicker";
+import { useAccountingRecovery } from "./AccountingRecovery";
 import type { OperationsRecord } from "@/lib/operations/records";
 import Textarea from "@/components/ui/textarea";
 import { assignmentMessage, isRecord, parseQueue, paymentMethods, type AccountingCommand, type PendingPayment, type QueuePage, type QueueResource } from "@/lib/accounting/live";
@@ -26,14 +27,14 @@ export default function AccountingOperations({ resource, initialBookingId, navig
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [action, setAction] = useState<Action | null>(initialBookingId ? {operation:"record",id:initialBookingId} : null);
-  const [busy, setBusy] = useState(false);
-  const [uncertain, setUncertain] = useState<AccountingCommand | null>(null);
-  const [saveError, setSaveError] = useState("");
+  const recovery = useAccountingRecovery();
+  const busy = recovery.busy;
+  const uncertain = recovery.pending?.resource === resource ? recovery.pending.command : null;
+  const saveError = recovery.error;
   const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
   const [booking, setBooking] = useState<OperationsRecord | null>(null);
   const formId = useId();
-  const lock = useRef(false);
   const title = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
   const returnFocus = useRef(false);
@@ -58,54 +59,28 @@ export default function AccountingOperations({ resource, initialBookingId, navig
     }
     void load();
     return () => controller.abort();
-  }, [resource, cursor, revision]);
+  }, [resource, cursor, revision, recovery.revision]);
 
   function open(next: Action) {
     trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setBooking(null);
     setAction(next);
-    setSaveError("");
+    recovery.clearError();
     setNotice("");
   }
   async function send(command: AccountingCommand) {
-    if (lock.current) return;
-    lock.current = true;
-    setBusy(true);
-    setSaveError("");
-    try {
-      const response = await fetch("/api/accounting/" + resource, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command), signal: AbortSignal.timeout(30_000),
-      });
-      let data: unknown;
-      try { data = await response.json(); } catch { throw new Error("The response was interrupted. Retry the same action to recover its result."); }
-      if (!response.ok) {
-        const message = isRecord(data) && typeof data.message === "string" ? data.message : "The change could not be saved.";
-        if (response.status >= 500) throw new Error(message);
-        // A failed recovery does not prove that an earlier request was rolled back.
-        setSaveError(message);
-        return;
-      }
-      if (!isRecord(data) || (command.operation === "record" && typeof data.paymentStatus !== "string") ||
-          ((command.operation === "approve" || command.operation === "reject") && !isRecord(data.payment)) ||
-          (command.operation === "retry" && typeof data.status !== "string")) throw new Error("The saved result could not be read. Retry the same action to recover it.");
-      setUncertain(null);
-      returnFocus.current = true;
-      setAction(null);
-      setNotice(command.operation === "record" ? "Receipt recovered or recorded. Payment status: " + label(String(data.paymentStatus)) + ". Receipt entry alone does not verify funds." :
-        command.operation === "reject" ? "Receipt rejected. This does not record a refund." :
-        command.operation === "approve" ? "Full payment verified. " + assignmentMessage(data.assignment) : assignmentMessage(data));
-      refresh();
-    } catch (error) {
-      setUncertain(command);
-      setSaveError(error instanceof Error ? error.message : "The result is uncertain. Retry the same action to recover it.");
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
+    const data = await recovery.send(resource, command);
+    if (!data) return;
+    returnFocus.current = true;
+    setAction(null);
+    setNotice(command.operation === "record" ? "Receipt recovered or recorded. Payment status: " + label(String(data.paymentStatus)) + ". Receipt entry alone does not verify funds." :
+      command.operation === "reject" ? "Receipt rejected. This does not record a refund." :
+      command.operation === "approve" ? "Full payment verified. " + assignmentMessage(data.assignment) : assignmentMessage(data));
+    refresh();
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!action || busy || uncertain || (action.operation === 'record' && !booking)) return;
+    if (!action || busy || !recovery.ready || recovery.pending || (action.operation === 'record' && !booking)) return;
     const data = new FormData(event.currentTarget);
     const values: Record<string, string> = {};
     if (action.operation === "record") {
@@ -113,7 +88,7 @@ export default function AccountingOperations({ resource, initialBookingId, navig
     } else if (action.operation !== "retry") values.reason = String(data.get("reason") ?? "").trim();
     void send({ operation: action.operation, id: action.operation === "record" ? String(data.get("bookingId") ?? "").trim() : action.id, values, confirmed: true });
   }
-  const disabled = busy || uncertain !== null;
+  const disabled = busy || !recovery.ready || recovery.pending !== null;
   const selected = page.payments.find(row => row.id === action?.id);
   const actionLabel = action?.operation === 'record' ? 'Record receipt' : action?.operation === 'approve' ? 'Approve payment' : action?.operation === 'reject' ? 'Reject receipt' : 'Retry allocation';
   useEffect(() => {
@@ -124,7 +99,7 @@ export default function AccountingOperations({ resource, initialBookingId, navig
       returnFocus.current = false;
     }
   }, [action, loading]);
-  function closeAction() { if (!busy) { returnFocus.current = true; setAction(null); if (!uncertain) setSaveError(''); } }
+  function closeAction() { if (!busy) { returnFocus.current = true; setAction(null); if (!uncertain) recovery.clearError(); } }
   return <div className="operations-workspace accounting-workspace">
     <div ref={title} tabIndex={-1} className="outline-none"><PageHeading title={resource === "payments" ? "Payment review" : "Allocation & recovery"}
       description={resource === "payments" ? "Record full PHP receipts and verify received funds against your payment channel records." : "Review paid bookings awaiting allocation and retry after resolving resource readiness."}
@@ -132,8 +107,7 @@ export default function AccountingOperations({ resource, initialBookingId, navig
     {navigation}
     <Alert>Live records. Manual receipt entry records evidence; approval verifies received funds.</Alert>
     {notice && <Alert variant="success">{notice}</Alert>}
-    {uncertain && !action && <Alert variant="warning" title="The last action needs verification"><p>The original request is kept. Recover its result before starting another action.</p><Button onClick={() => void send(uncertain)} disabled={busy}>{busy ? 'Recovering result...' : 'Retry same action'}</Button>{saveError && <p>{saveError}</p>}</Alert>}
-    {resource === "payments" && !action && <div className="operations-action-buttons"><Button id="record-manual-receipt" disabled={busy || Boolean(uncertain)} onClick={() => open({ operation: "record", id: "" })}>Record manual receipt</Button></div>}
+    {resource === "payments" && !action && <div className="operations-action-buttons"><Button id="record-manual-receipt" disabled={disabled} onClick={() => open({ operation: "record", id: "" })}>Record manual receipt</Button></div>}
     {action && <Dialog title={action.operation === "record" ? "Record manual receipt" : action.operation === "retry" ? "Retry allocation" : action.operation === "approve" ? "Approve full payment" : "Reject receipt"} busy={busy} size="wide" onClose={closeAction} footer={<><Button form={formId} type="submit" disabled={disabled || (action.operation === 'record' && !booking)}>{busy ? 'Saving...' : actionLabel}</Button><Button type="button" variant="outline" disabled={busy} onClick={closeAction}>{uncertain ? 'Close review' : 'Cancel'}</Button></>}>
       {selected ? <div className="operations-selection-summary"><div className="operations-card-heading"><strong>{selected.providerReference}</strong><Badge status={selected.paymentStatus} /></div><dl className="operations-summary-fields"><div><dt>Receipt amount</dt><dd>{money(selected.amount)}</dd></div><div><dt>Method</dt><dd className="capitalize">{label(selected.paymentMethod)}</dd></div></dl><details><summary>Booking & payment references</summary><p className="operations-reference">Booking: {selected.bookingId}</p><p className="operations-reference">Payment: {selected.id}</p></details></div> : action.id && action.operation !== 'record' ? <div className="operations-selection-summary"><p>Review this booking and resource readiness before retrying allocation.</p><p className="operations-reference">Reference {action.id}</p></div> : null}
       {saveError && <div className="mt-4"><Alert variant={uncertain ? "warning" : "danger"}>{saveError}</Alert></div>}
@@ -159,14 +133,14 @@ export default function AccountingOperations({ resource, initialBookingId, navig
     {loading ? <p role="status">Loading {resource === "payments" ? "pending receipts" : "allocation requests"}...</p> :
       loadError ? <Alert variant="danger">{loadError} <Button variant="quiet" onClick={refresh}>Try again</Button></Alert> :
       <Panel title={resource === 'payments' ? 'Receipts awaiting verification' : 'Bookings awaiting allocation'} subtitle="Dates and times use Philippine time."><section aria-label={resource === "payments" ? "Pending receipts" : "Pending assignments"} className="operations-queue-list">
-        {resource === "payments" ? page.payments.length ? page.payments.map(row => <PaymentRow key={row.id} row={row} disabled={action !== null || Boolean(uncertain) || busy} open={open} />) :
+        {resource === "payments" ? page.payments.length ? page.payments.map(row => <PaymentRow key={row.id} row={row} disabled={action !== null || disabled} open={open} />) :
           <EmptyState title="No pending receipts" description="Recorded receipts awaiting verification will appear here. This is not a history of all payments." /> :
           page.assignments.length ? page.assignments.map(row => <Card className="operations-queue-card" key={row.bookingId}>
             <div className="operations-card-heading"><h3>{row.isRecovery ? 'Resource recovery' : 'Allocation pending'}</h3><Badge status={row.booking.bookingStatus} /></div>
             <dl className="operations-summary-fields"><div><dt>Departure</dt><dd>{date(row.booking.startDatetime)}</dd></div><div><dt>Return</dt><dd>{date(row.booking.endDatetime)}</dd></div><div><dt>Allocation attempts</dt><dd>{row.attempts}</dd></div></dl>
             <p>{assignmentMessage({ status: "PENDING", reason: row.lastFailure })}</p>
             <details><summary>Booking reference</summary><p className="operations-reference">{row.bookingId}</p></details>
-            <div className="operations-action-buttons"><Button href={`/staff/bookings/${row.bookingId}`} variant="outline">Open booking</Button><Button id={`recovery-${row.bookingId}`} variant="outline" disabled={action !== null || Boolean(uncertain) || busy} onClick={() => open({ operation: "retry", id: row.bookingId })}>Review recovery</Button></div>
+            <div className="operations-action-buttons"><Button href={`/staff/bookings/${row.bookingId}`} variant="outline">Open booking</Button><Button id={`recovery-${row.bookingId}`} variant="outline" disabled={action !== null || disabled} onClick={() => open({ operation: "retry", id: row.bookingId })}>Review recovery</Button></div>
           </Card>) : <EmptyState title="No pending allocation requests" description="Paid bookings needing allocation or recovery will appear here. This queue does not list all dispatched bookings." />}
         {page.nextCursor && <div className="flex flex-wrap gap-3"><Button variant="outline" disabled={action !== null} onClick={() => setCursor(page.nextCursor)}>Next page</Button>{cursor && <Button variant="quiet" disabled={action !== null} onClick={refresh}>Back to first page</Button>}</div>}
         {!page.nextCursor && cursor && <Button variant="quiet" disabled={action !== null} onClick={refresh}>Back to first page</Button>}

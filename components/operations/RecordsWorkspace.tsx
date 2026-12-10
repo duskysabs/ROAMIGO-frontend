@@ -6,6 +6,8 @@ import Button from '@/components/ui/button';
 import { Alert } from '@/components/ui';
 import Dialog from '@/components/ui/dialog';
 import BookingCalendar from './BookingCalendar';
+import OnlinePaymentSupport from '@/components/accounting/OnlinePaymentSupport';
+import { useAccountingRecovery } from '@/components/accounting/AccountingRecovery';
 import { Badge, Empty, Modal, PageHeading, Panel, Stats } from '@/components/staff/StaffUI';
 import { csvCell } from '@/lib/staff/data';
 import { manilaMonth } from '@/lib/staff/workspace';
@@ -39,6 +41,7 @@ function BookingSummary({row}: {row: OperationsRecord}) {
 }
 
 export function BookingRecord({id, onClose, returnTo}: {id:string;onClose?:()=>void;returnTo?:string}) {
+  const recovery = useAccountingRecovery();
   const [data,setData]=useState<RecordsPage|null>(null),[error,setError]=useState(''),[revision,setRevision]=useState(0);
   useEffect(()=>{
     const controller=new AbortController();
@@ -47,7 +50,7 @@ export function BookingRecord({id, onClose, returnTo}: {id:string;onClose?:()=>v
       .then(value=>{if(!controller.signal.aborted){setData(value);setError('');}})
       .catch(failure=>{if(!controller.signal.aborted)setError(failure instanceof Error?failure.message:'Unable to load booking.');});
     return()=>controller.abort();
-  },[id,revision]);
+  },[id,revision,recovery.revision]);
   function refreshDetails(){setData(null);setError('');setRevision(value=>value+1);}
   const summary=data?.rows[0],guidance=summary?bookingGuidance(summary):null;
   const groups=bookingActivityGroups(data?.rows.slice(1)||[]);
@@ -56,6 +59,7 @@ export function BookingRecord({id, onClose, returnTo}: {id:string;onClose?:()=>v
     {error?<Alert variant="danger"><p>{error}</p><Button variant="outline" size="sm" onClick={refreshDetails}>Retry booking details</Button></Alert>:!data?<p role="status">Loading booking details...</p>:!summary?<Empty text="No booking details returned. Refresh to retry."/>:<>
       {guidance&&<Panel title={guidance.title} subtitle="Next step"><div className="staff-form-pad"><p>{guidance.description}</p>{guidance.action&&<div className="operations-detail-actions"><Button href={guidance.action.href} size="sm">{guidance.action.label}</Button></div>}</div></Panel>}
       <BookingSummary row={summary} />
+      <OnlinePaymentSupport key={summary.id} booking={summary} />
       <nav className="operations-record-tabs" aria-label="Booking activity sections">{groups.map((group,index)=><a key={group.title} href={`#booking-${id}-activity-${index}`}>{group.title} ({group.rows.length})</a>)}</nav>
       {groups.map((group,index)=><section key={group.title} id={`booking-${id}-activity-${index}`} aria-label={group.title} className="operations-booking-activity"><Panel title={group.title} subtitle={`${group.rows.length} recorded entries`}>{group.rows.length?group.rows.map(row=><div key={row.id} className="operations-booking-entry"><h3>{row.fields.Section||'Recorded activity'}</h3><RecordFields row={row}/></div>):<Empty text={group.empty}/>}</Panel></section>)}
     </>}

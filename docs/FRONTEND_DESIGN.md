@@ -171,6 +171,12 @@ the exact amount. See OPERATIONS_RECORDS.md for URL-state conventions,
 verification and the boundary between presentation checks and live financial
 verification.
 
+Online booking details compose existing operational controls for provider
+reconciliation and unpaid checkout expiry. Financial commands share an
+operator-scoped recovery provider inside OperationsShell; pending requests appear
+inline and survive refresh, with explicit retry and fixed original values. See
+ACCOUNTING_RECOVERY.md for the command, account and browser-storage boundaries.
+
 ## Partner integrations
 
 Admin Integrations reuses the portal shell and existing PageHeading, Card, Button, Input, FormField, Alert, EmptyState and Dialog. Read-only catalog keys have explicit expiry, a one-time secret view, usage metadata and named revocation confirmation. No shared component APIs changed. See docs/ADMIN_INTEGRATIONS.md for access boundaries and rollout. Browser, mobile and keyboard checks are not run for this addition.

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import LogoutButton from "@/components/auth/LogoutButton";
+import { AccountingRecoveryNotice, AccountingRecoveryProvider } from '@/components/accounting/AccountingRecovery';
 import StaffIcon from "@/components/staff/StaffIcon";
 import { useMobileNavigation } from "@/components/staff/useMobileNavigation";
 import type { SessionUser } from "@/lib/auth/types";
@@ -19,7 +20,11 @@ type Props = {
   onNavigate?: () => void;
 };
 
-export default function OperationsShell({ user, section, children, feedback, onNavigate }: Props) {
+export default function OperationsShell(props: Props) {
+  return <AccountingRecoveryProvider key={props.user.id} actorId={props.user.id}><OperationsShellContent {...props} /></AccountingRecoveryProvider>;
+}
+
+function OperationsShellContent({ user, section, children, feedback, onNavigate }: Props) {
   const pathname = usePathname();
   const [expanded, setExpanded] = useState<Record<OperationsSection, boolean>>({ administration: section === "administration", booking: section === "booking", accounting: section === "accounting" });
   const { open, setOpen, sidebarRef, mainRef, toggleRef } = useMobileNavigation();
@@ -73,7 +78,7 @@ export default function OperationsShell({ user, section, children, feedback, onN
       <div className="staff-topbar-actions"><Link className="staff-notification-link" href={operationsInboxHref} aria-label="View notifications"><StaffIcon name="notifications" /></Link>
         <div className="staff-user"><span className="staff-avatar">{name.slice(0, 2).toUpperCase()}</span><span><strong title={name}>{name}</strong><small>{role} · Operations</small></span></div>
       </div>
-    </header><main id={contentId} tabIndex={-1} className={`staff-content${section === "administration" ? " space-y-5" : ""}`}>{children}</main></div>
+    </header><main id={contentId} tabIndex={-1} className={`staff-content${section === "administration" ? " space-y-5" : ""}`}><AccountingRecoveryNotice />{children}</main></div>
     {feedback}
   </div>;
 }

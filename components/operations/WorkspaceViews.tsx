@@ -16,9 +16,10 @@ export function BookingsWorkspace(){
 }
 export function PaymentsWorkspace(){
   const params=useSearchParams();const view=params.get('view')||'records';const bookingId=params.get('bookingId');
-  return <><Tabs active={view} items={[{key:'records',label:'All payments',href:'/accounting/payments'},{key:'pending',label:'Pending payments',href:'/accounting/payments?view=pending'},{key:'review',label:'Manual receipt review',href:'/accounting/payments?view=review'},{key:'history',label:'Payment history',href:'/accounting/payments?view=history'},{key:'balances',label:'Customer balances & deadlines',href:'/accounting/payments?view=balances'}]}/>{view==='review'?<AccountingOperations key={bookingId||'review'} resource="payments" initialBookingId={recordId(bookingId)?bookingId:undefined}/>:<RecordsWorkspace key={view} resource={view==='balances'?'balances':'payments'} initialView={view==='history'?'history':view==='pending'?'pending':'all'}/>}</>;
+  const navigation=<Tabs active={view} items={[{key:'records',label:'All payments',href:'/accounting/payments'},{key:'pending',label:'Pending payments',href:'/accounting/payments?view=pending'},{key:'review',label:'Manual receipt review',href:'/accounting/payments?view=review'},{key:'history',label:'Payment history',href:'/accounting/payments?view=history'},{key:'balances',label:'Customer balances & deadlines',href:'/accounting/payments?view=balances'}]}/>;
+  return view==='review'?<AccountingOperations key={bookingId||'review'} resource="payments" initialBookingId={recordId(bookingId)?bookingId:undefined} navigation={navigation}/>:<RecordsWorkspace key={view} resource={view==='balances'?'balances':'payments'} initialView={view==='history'?'history':view==='pending'?'pending':'all'} navigation={navigation}/>;
 }
 export function ReportsWorkspace(){
   const view=useSearchParams().get('view')||'bookings';
-  return <><Tabs active={view} items={[{key:'bookings',label:'Booking statistics',href:'/staff/reports'},{key:'collections',label:'Collections & refunds',href:'/staff/reports?view=collections'}]}/><RecordsWorkspace key={view} resource={view==='collections'?'finance-reports':'reports'}/></>;
+  return <RecordsWorkspace key={view} resource={view==='collections'?'finance-reports':'reports'} navigation={<Tabs active={view} items={[{key:'bookings',label:'Booking statistics',href:'/staff/reports'},{key:'collections',label:'Collections & refunds',href:'/staff/reports?view=collections'}]}/>} />;
 }

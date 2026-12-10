@@ -33,7 +33,7 @@ export default function Dialog({ title, children, onClose, busy = false, footer,
     <Button type="button" variant="quiet" size="sm" disabled={busy} onClick={onClose} aria-label="Close dialog">Close</Button>
   </div>;
   return <dialog ref={dialog} aria-labelledby={titleId} aria-modal="true" aria-busy={busy} data-layout={footer ? "framed" : undefined} data-size={size}
-    onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}
+    onCancel={event => { event.preventDefault(); event.stopPropagation(); if (!busy) onClose(); }}
     className={`fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_1rem)] ${size === "wide" ? "max-w-5xl" : "max-w-md"} overflow-y-auto rounded-2xl border border-border bg-background text-foreground shadow-xl backdrop:bg-foreground/40 ${footer ? styles.framed : "p-4 sm:p-6"}`}>
     {footer ? <div className={styles.frame}>{header}<div className={styles.body}>{children}</div><div className={styles.footer}>{footer}</div></div> : <>{header}{children}</>}
   </dialog>;

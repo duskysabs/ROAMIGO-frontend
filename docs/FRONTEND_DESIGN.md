@@ -176,6 +176,9 @@ reconciliation and unpaid checkout expiry. Financial commands share an
 operator-scoped recovery provider inside OperationsShell; pending requests appear
 inline and survive refresh, with explicit retry and fixed original values. See
 ACCOUNTING_RECOVERY.md for the command, account and browser-storage boundaries.
+The shared Dialog contains Escape cancellation within the top dialog, preserving
+booking details and focus underneath nested payment support. The operations
+showcase includes a nested confirmation example; its public API is unchanged.
 
 ## Partner integrations
 

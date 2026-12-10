@@ -62,7 +62,7 @@ No global design tokens or shared UI APIs change.
 The frontend suite passes all 209 tests. The backend notification fix passes
 635 unit tests and 163 database-free HTTP tests, with its PostgreSQL integration
 job passing on GitHub. Frontend browser verification covers 10 recovery/support
-interaction groups and seven additional viewport, storage and account checks.
+interaction groups and eight additional viewport, storage, account and nested-dialog checks.
 
 Tests cover allowed proxy paths and fields, role/origin denial, changed-account
 replay rejection, exact recovery serialization, corrupt storage, storage refusal
@@ -77,3 +77,4 @@ Screenshots use synthetic records:
 - [Recovered expiry on phone](testing/screenshots/payment-support-mobile.png)
 - [Saved expiry recovery on phone](testing/screenshots/payment-recovery-mobile.png)
 - [Reconciled booking on desktop](testing/screenshots/payment-support-desktop.png)
+- [Nested payment support on phone](testing/screenshots/payment-support-dialog-mobile.png)

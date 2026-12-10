@@ -5,6 +5,7 @@ import LocationFieldShowcase from "@/components/bookings/LocationFieldShowcase";
 import BookingAdvanceNoticeShowcase from "@/components/bookings/BookingAdvanceNoticeShowcase";
 import BookingCalendarShowcase from "@/components/bookings/BookingCalendarShowcase";
 import BookingFlowShowcase from "@/components/bookings/BookingFlowShowcase";
+import BookingVehicleShowcase from "@/components/bookings/BookingVehicleShowcase";
 import BookingMapShowcase from "@/components/bookings/BookingMapShowcase";
 import BookingRouteShowcase from "@/components/bookings/BookingRouteShowcase";
 import {
@@ -149,6 +150,9 @@ export default function ComponentShowcasePage() {
         </ShowcaseSection>
         <ShowcaseSection title="Booking notice" description="Customer-friendly advance notice, a readable earliest departure date, and recoverable loading and unavailable states.">
           <BookingAdvanceNoticeShowcase />
+        </ShowcaseSection>
+        <ShowcaseSection title="Booking vehicles" description="Category-specific icons, catalog rendering, native radio selection and passenger-capacity feedback.">
+          <Card><BookingVehicleShowcase /></Card>
         </ShowcaseSection>
         <ShowcaseSection title="Booking calendars" description="Departure and return dates, minimum-date shortcuts, keyboard navigation and a birth-date picker with month and year selection.">
           <BookingCalendarShowcase />

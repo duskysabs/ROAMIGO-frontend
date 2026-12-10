@@ -68,3 +68,9 @@ validation, keyboard navigation and focus restoration, named-picker pagination,
 selection retention after empty/error results, retry and UUID serialization,
 explicit pairing removal, and route stop controls. These submissions use only
 the isolated synthetic backend.
+
+## Vehicle category management
+
+`/admin/vehicle-types` adds category creation and confirmed activation/deactivation through existing Admin-only endpoints. New categories start inactive. Category cards show catalog status and setup requirements, with links to Pricing and Vehicles. They do not expose a nonfunctional edit action. Inactive categories remain available in named vehicle and pricing selectors so setup can be completed before customer visibility is enabled. These controls reuse the existing record cards, Dialog, footer actions, authorization and uncertain-result handling. See `VEHICLE_CATEGORIES.md` for the configuration sequence.
+
+User-run vehicle-category integration checks on December 10, 2026: all 41 focused tests and the production build including TypeScript passed. After the customer selector ARIA correction, all seven customer vehicle tests, lint with `--max-warnings=0` and the production build including TypeScript passed again. The user reported completing customer booking smoke checks. Dedicated Admin browser checks remain unverified. The earlier redesign results above do not verify these additions.

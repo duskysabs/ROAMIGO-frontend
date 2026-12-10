@@ -1,4 +1,4 @@
-export type AdminResource = "staff" | "vehicles" | "drivers" | "packages" | "pricing" | "payment-policy" | "booking-policy";
+export type AdminResource = "staff" | "vehicles" | "vehicle-types" | "drivers" | "packages" | "pricing" | "payment-policy" | "booking-policy";
 export type AdminField = {
   name: string; label: string; kind?: "text" | "number" | "date" | "datetime-local" | "textarea" | "select";
   options?: readonly string[]; optional?: boolean; clearable?: boolean; min?: number; max?: number; step?: string; maxLength?: number; hint?: string;
@@ -44,6 +44,11 @@ export const stopFields: readonly AdminField[] = [
   { ...number("longitude", "Longitude", -180, "any"), max: 180 }, number("defaultStopMinutes", "Stop duration (minutes)"),
 ].map(item => item.name === "latitude" ? { ...item, max: 90 } : item);
 export const adminResources: Record<AdminResource, AdminDefinition> = {
+  "vehicle-types": { title: "Vehicle Categories", description: "Create categories before configuring approved pricing, vehicles and Driver pairings. New categories start inactive.", listPath: "admin/vehicle-types", actions: [
+    { id: "create", label: "Create Category", method: "POST", path: "admin/vehicle-types", fields: [select("vehicleType", "Vehicle Category", ["SEDAN", "SUV", "VAN", "MINIBUS", "BUS"])] },
+    { id: "activate", label: "Activate Category", method: "PATCH", path: "admin/vehicle-types/:id", record: true, fields: [], confirmation: "Activate this category? Configure approved pricing and real vehicles before accepting customer bookings." },
+    { id: "deactivate", label: "Deactivate Category", method: "PATCH", path: "admin/vehicle-types/:id", record: true, fields: [], confirmation: "Hide this category from new customer bookings? Existing booking history remains unchanged." },
+  ] },
   "booking-policy": { title: "Booking Notice Policy", description: "Configure advance notice for new online bookings in Manila time.", listPath: "admin/booking-advance-policy", actions: [{ id: "update", label: "Save booking notice", method: "PATCH", path: "admin/booking-advance-policy", fields: [{ ...number("minimumAdvanceDays", "Minimum Advance Booking Days", 1), max: 3650 }] }] },
   'payment-policy': { title: 'Payment Policy', description: 'Calendar-day deadlines for new bookings. Existing deadlines stay unchanged.', listPath: 'admin/payment-policies', actions: [{ id: 'activate', label: 'Activate payment policy', method: 'POST', path: 'admin/payment-policies/activate', fields: [number('daysBefore', 'Calendar days before departure'), number('cutoffMinute', 'Cutoff minute'), select('lateBookingMode', 'After-cutoff bookings', ['REJECT','GRACE','REVIEW']), number('graceMinutes', 'Grace minutes')], confirmation: 'Activate this policy for new bookings only.' }] },
   staff: { title: "Staff", description: "Onboard existing Auth identities and maintain employment records.", listPath: "admin/staff", paginated: true, actions: [
@@ -84,6 +89,7 @@ export function isAdministrator(role: string | null | undefined): boolean { retu
 export function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
 export function text(value: unknown): string { return typeof value === "string" || typeof value === "number" ? String(value) : ""; }
 export function recordTitle(resource: AdminResource, row: Record<string, unknown>): string {
+  if (resource === "vehicle-types") return text(row.name || row.vehicleType) || "Vehicle Category";
   const user = isRecord(row.user) ? row.user : isRecord(row.staff) && isRecord(row.staff.user) ? row.staff.user : {};
   return [user.firstName, user.lastName].filter(Boolean).join(" ") || text(row.vehicleModel) || text(row.packageName) || (resource === "pricing" ? "PHP " + text(row.baseRate) : text(row.licenseNumber)) || "Record";
 }

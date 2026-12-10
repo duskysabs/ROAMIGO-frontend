@@ -25,7 +25,7 @@ Use `/operations` to enter the Booking and Accounting workspace, or `/admin` to 
 
 ## Administration in the shared workspace
 
-Administration uses OperationsShell alongside Booking and Accounting. Admin sees the three collapsible categories in that order, with Overview, Payment Policy, Staff, Vehicles, Drivers, Tour Packages and Pricing inside Administration. Staff sees Booking and Accounting only. Notifications, profile, help and sign-out remain shared.
+Administration uses OperationsShell alongside Booking and Accounting. Admin sees the three collapsible categories in that order, with Overview, Payment Policy, Booking Notice Policy, Staff, Vehicles, Vehicle Categories, Drivers, Tour Packages, Pricing and Integrations inside Administration. Staff sees Booking and Accounting only. Notifications, profile, help and sign-out remain shared.
 
 The existing Admin layout still calls requireAdmin on the server, and Admin APIs retain their authorization checks. Sidebar visibility does not grant access. Existing /admin, /staff and /accounting URLs are retained. Admin content keeps its admin-content skip target and feature styles inside the shared shell.
 

@@ -176,6 +176,8 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
     {operator ? <><label>Booking reference for Accounting<input readOnly value={submitted.id} /></label><Button href="/accounting/payments">Open payment review</Button></> : <Button href={`/my-bookings/${submitted.id}`}>View booking</Button>}
   </div>;
 
+  const quotation = <TripQuoteSummary operatorMode={Boolean(operator)} review={step === "review"} quote={quote} busy={busy || (notice.blocked && !uncertain)} updating={live.updating} error={live.error} uncertain={uncertain} onQuote={live.refresh} onSubmit={submitBooking} />;
+
   return (
     <div className={`mx-auto ${step === "details" ? "max-w-3xl" : "max-w-5xl"}`}>
       <BookingProgress currentIndex={currentIndex} />
@@ -188,16 +190,21 @@ export default function CustomTripForm({ vehicleTypes = [], operator }: { vehicl
               Please correct the marked fields before continuing.
             </div>
           )}
-          <fieldset disabled={busy || uncertain || notice.blocked} className="min-w-0">
+          {step !== "review" && <fieldset disabled={busy || uncertain || notice.blocked} className="min-w-0">
             <legend className="sr-only">{currentStep.label}</legend>
             {step === "details" && <TripDetailsStep draft={draft} errors={errors} vehicleTypes={vehicleTypes} onChange={updateDraft} minimumDepartureDate={notice.policy?.earliestDepartureDate} />}
             {step === "route" && <TripRouteStep draft={draft} errors={errors} onChange={updateDraft} map={<BookingMapPreview pins={liveRoute.route ? routeMapPins(liveRoute.route) : pins} route={liveRoute.route} phase={liveRoute.phase} message={liveRoute.message} onRetry={() => { void liveRoute.retry(); }} />} />}
-            {step === "review" && <div className="grid items-start gap-6 lg:grid-cols-2">
+          </fieldset>}
+          {step === "review" ? <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <fieldset disabled={busy || uncertain || notice.blocked} className="min-w-0">
+              <legend className="sr-only">Trip details and route</legend>
               <TripReviewStep draft={draft} vehicleTypes={vehicleTypes} onEdit={changeStep} disabled={busy || uncertain} useManilaTime={!operator} />
-              <BookingMapPreview pins={route ? routeMapPins(route) : pins} route={route} phase={route ? "ready" : liveRoute.phase} message={liveRoute.message} quoted={Boolean(quote?.route)} />
-            </div>}
-          </fieldset>
-          <TripQuoteSummary operatorMode={Boolean(operator)} review={step === "review"} quote={quote} busy={busy || (notice.blocked && !uncertain)} updating={live.updating} error={live.error} uncertain={uncertain} onQuote={live.refresh} onSubmit={submitBooking} />
+            </fieldset>
+            <aside aria-label="Route and quotation" className="min-w-0 space-y-5">
+              <BookingMapPreview pins={route ? routeMapPins(route) : pins} route={route} phase={route ? "ready" : liveRoute.phase} message={liveRoute.message} quoted={Boolean(quote?.route)} review />
+              {quotation}
+            </aside>
+          </div> : quotation}
           {requestError && <Alert variant="danger" className="mt-5">{requestError}</Alert>}
           {needsLogin && <div className="mt-3 flex flex-wrap gap-3">
             <Button type="button" onClick={logIn}>Log in and continue</Button>

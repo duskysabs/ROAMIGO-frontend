@@ -81,8 +81,8 @@ export function isSubmittedTrip(value: unknown): value is { id: string; bookingS
 
 export function bookingNotes(draft: CustomTripDraft): string {
   const stopNotes = draft.additionalStops.flatMap((stop, index) => {
-    const details = [stop.activity.trim(), stop.plannedStopMinutes !== null ? `${stop.plannedStopMinutes} minutes requested` : ""].filter(Boolean);
-    return details.length ? [`Stop ${index + 1}: ${details.join("; ")}`] : [];
+    const activity = stop.activity.trim();
+    return activity ? [`Stop ${index + 1}: ${activity}`] : [];
   });
   return [draft.notes.trim(), ...stopNotes].filter(Boolean).join("\n");
 }
@@ -99,7 +99,8 @@ export function buildTripRequest(draft: CustomTripDraft, useManilaTime = false) 
     endDatetime: (useManilaTime ? manilaDateTime(draft.endDatetime) : new Date(draft.endDatetime)).toISOString(),
     passengerCount: draft.passengerCount,
     routePlaceIds: tripPlaceIds(draft),
-    routeStopMinutes: [0, ...draft.additionalStops.map(stop => stop.plannedStopMinutes ?? 0), 0],
+    // Preserve the ordered backend contract without submitting obsolete draft stop times.
+    routeStopMinutes: tripPlaceIds(draft).map(() => 0),
     notes: bookingNotes(draft),
   };
 }

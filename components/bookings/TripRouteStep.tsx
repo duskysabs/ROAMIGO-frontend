@@ -46,8 +46,8 @@ export default function TripRouteStep({ draft, errors, onChange, map, search }: 
               <div className="mt-3 space-y-4">
                 <LocationField stop={stop} label="Where would you like to stop?" placeholder="Search an attraction or address"
                   error={errors[stop.id]} search={search} onChange={updateStop} />
-                <details className="border-t border-border pt-2" open={errors[`${stop.id}-activity`] || errors[`${stop.id}-minutes`] ? true : undefined}>
-                  <summary className="min-h-12 cursor-pointer rounded-lg py-3 text-base font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{stop.activity.trim() || stop.plannedStopMinutes !== null ? "Stop details (optional)" : "Add stop details (optional)"}</summary>
+                <details className="border-t border-border pt-2" open={errors[`${stop.id}-activity`] ? true : undefined}>
+                  <summary className="min-h-12 cursor-pointer rounded-lg py-3 text-base font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{stop.activity.trim() ? "Stop details (optional)" : "Add stop details (optional)"}</summary>
                   <div className="mt-2 grid gap-4">
                   <TripField id={`${stop.id}-activity`} label="Activity (optional)" error={errors[`${stop.id}-activity`]} readable>
                     <input id={`${stop.id}-activity`} maxLength={255} value={stop.activity} className={`${tripInputClass} text-base!`}
@@ -56,16 +56,8 @@ export default function TripRouteStep({ draft, errors, onChange, map, search }: 
                       aria-describedby={errors[`${stop.id}-activity`] ? `${stop.id}-activity-error` : undefined}
                       onChange={(event) => updateStop({ ...stop, activity: event.target.value })} />
                   </TripField>
-                  <TripField id={`${stop.id}-minutes`} label="Time at this stop, in minutes (optional)" error={errors[`${stop.id}-minutes`]} readable>
-                    <input id={`${stop.id}-minutes`} type="number" min={0} max={1440} step={1} inputMode="numeric"
-                      value={stop.plannedStopMinutes ?? ""} className={`${tripInputClass} text-base!`}
-                      placeholder="Minutes"
-                      aria-invalid={Boolean(errors[`${stop.id}-minutes`])}
-                      aria-describedby={errors[`${stop.id}-minutes`] ? `${stop.id}-minutes-error` : undefined}
-                      onChange={(event) => updateStop({ ...stop, plannedStopMinutes: event.target.value === "" ? null : Number(event.target.value) })} />
-                  </TripField>
                   </div>
-                  <p className="mt-3 text-base leading-relaxed text-muted-foreground">These details are saved as notes. They do not change the estimated driving time.</p>
+                  <p className="mt-3 text-base leading-relaxed text-muted-foreground">Activities are saved as notes. Timing can vary during your trip.</p>
                 </details>
               </div>
             </fieldset>

@@ -10,9 +10,8 @@ function record(value: unknown): value is Record<string, unknown> {
 
 function readStop(value: unknown, id: string): TripStopDraft | null {
   if (!record(value) || typeof value.searchText !== "string" || value.searchText.length > 255 ||
-    typeof value.activity !== "string" || value.activity.length > 255 ||
-    (value.plannedStopMinutes !== null && (typeof value.plannedStopMinutes !== "number" || !Number.isSafeInteger(value.plannedStopMinutes) || value.plannedStopMinutes < 0))) return null;
-  return { id, searchText: value.searchText, activity: value.activity, plannedStopMinutes: value.plannedStopMinutes, location: parseLocation(value.location) };
+    typeof value.activity !== "string" || value.activity.length > 255) return null;
+  return { id, searchText: value.searchText, activity: value.activity, plannedStopMinutes: null, location: parseLocation(value.location) };
 }
 
 export function saveLoginDraft(draft: CustomTripDraft): boolean {

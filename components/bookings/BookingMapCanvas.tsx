@@ -10,7 +10,7 @@ import { groupNearbyPins } from "@/lib/bookings/map-framing";
 import { geometryLines, isCebuCoordinate, type MapPin, type MapRoute } from "@/lib/bookings/route-map";
 import styles from "./booking-map.module.css";
 
-export default function BookingMapCanvas({ pins, route, large = false }: { pins: MapPin[]; route: MapRoute | null; large?: boolean }) {
+export default function BookingMapCanvas({ pins, route, large = false, compactControls = false }: { pins: MapPin[]; route: MapRoute | null; large?: boolean; compactControls?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<LeafletMap | null>(null);
   const fitLocations = useRef<(() => void) | null>(null);
@@ -122,10 +122,10 @@ export default function BookingMapCanvas({ pins, route, large = false }: { pins:
   return <div className="space-y-2">
     <div ref={host} role="region" aria-label="Trip route map. Use arrow keys to pan and plus or minus to zoom." className={`relative isolate z-0 w-full overflow-hidden rounded-xl border border-border bg-surface-warm ${large ? "h-[55dvh] min-h-64 sm:h-[65dvh]" : "h-64 sm:h-72"} ${styles.map} ${interactive ? styles.exploring : ""}`} />
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="text-base leading-relaxed text-muted-foreground">{interactive ? "Drag to move. Use + or − to zoom." : "Map locked. Scroll the page normally."}</p>
+      <p className={`${compactControls ? "text-sm" : "text-base"} leading-relaxed text-muted-foreground`}>{interactive ? "Drag to move. Use + or − to zoom." : "Map locked. Scroll the page normally."}</p>
       <div className="flex flex-wrap gap-1">
-        {!!pins.length && <Button type="button" size="lg" variant="quiet" onClick={() => fitLocations.current?.()}>{route ? "Show entire route" : "Show all locations"}</Button>}
-        <Button type="button" size="lg" variant="quiet" aria-pressed={!interactive} onClick={() => setInteractive(value => !value)}>{interactive ? "Lock map" : "Unlock map"}</Button>
+        {!!pins.length && <Button type="button" size={compactControls ? "md" : "lg"} variant="quiet" onClick={() => fitLocations.current?.()}>{route ? compactControls ? "Fit route" : "Show entire route" : "Show all locations"}</Button>}
+        <Button type="button" size={compactControls ? "md" : "lg"} variant="quiet" aria-pressed={!interactive} onClick={() => setInteractive(value => !value)}>{interactive ? "Lock map" : "Unlock map"}</Button>
       </div>
     </div>
     {status === "loading" && <p role="status" className="text-base text-muted-foreground">Loading map...</p>}

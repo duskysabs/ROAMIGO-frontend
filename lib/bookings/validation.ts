@@ -46,9 +46,6 @@ export function validateTripRoute(draft: CustomTripDraft): TripErrors {
     else if (!stop.location?.placeId) errors[stop.id] = "Choose a location from the suggestions.";
     else if (!isCebuLocation(stop.location)) errors[stop.id] = "Choose this location again from the Cebu, Philippines suggestions.";
     if (stop.activity.length > 255) errors[`${stop.id}-activity`] = "Use 255 characters or fewer.";
-    if (stop.plannedStopMinutes !== null && (!Number.isSafeInteger(stop.plannedStopMinutes) || stop.plannedStopMinutes < 0 || stop.plannedStopMinutes > 1440)) {
-      errors[`${stop.id}-minutes`] = "Enter a whole number of minutes from 0 to 1,440.";
-    }
   }
   if (draft.notes.length > 2000) errors.notes = "Use 2,000 characters or fewer.";
   if (bookingNotes(draft).length > 2000) errors.notes = "Shorten the trip notes or stop activities. Combined notes must fit within 2,000 characters.";

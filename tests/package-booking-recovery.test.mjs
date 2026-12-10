@@ -39,6 +39,16 @@ function nodes(tree) { return !tree || typeof tree !== 'object' ? [] : Array.isA
 function summary(tree) { return nodes(tree).find(node => typeof node.props?.onQuote === 'function'); }
 function button(tree, label) { return nodes(tree).find(node => node.props?.children === label); }
 
+test('package vehicle changes preserve pickup, schedule and requests through shared trip details', async () => {
+  const { state, render } = await harness();
+  state.values[1] = 'customize';
+  const before = structuredClone(state.values[2]);
+  const details = nodes(render()).find(node => node.props?.durationMinutes === 180 && node.props?.draft && node.props?.vehicleTypes);
+  assert.ok(details);
+  details.props.onChange({ ...details.props.draft, vehicleTypeId: 'sedan' });
+  assert.deepEqual(state.values[2], { ...before, vehicleTypeId: 'sedan' });
+});
+
 test('uncertain package submissions freeze quoting and retry the original command', async t => {
   const original = globalThis.fetch; t.after(() => { globalThis.fetch = original; });
   const calls = [];

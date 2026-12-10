@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { backendRequest, BackendRequestError } from "@/lib/api/backend";
 import { getAccessToken, getSessionState } from "@/lib/auth/session";
 import { adminResources, isAdminResource, isAdministrator, isRecord, stopFields, validPricingValues } from "@/lib/admin/config";
+import { parseAdminVehicleTypes, vehicleTypeNames } from "@/lib/admin/vehicle-types";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 async function credentials() {
@@ -27,9 +28,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ reso
     const headers = await credentials();
     const { resource } = await params;
     if (resource === "vehicle-types") {
-      const types = await backendRequest<unknown>("admin/vehicle-types", { headers });
-      if (!Array.isArray(types) || !types.every(type => isRecord(type) && typeof type.id === "string" && typeof type.vehicleType === "string" && typeof type.isActive === "boolean")) throw new BackendRequestError("Invalid vehicle categories.", 502, null);
-      return json(types.map(type => ({ id: type.id, name: type.vehicleType, isActive: type.isActive })));
+      const types = parseAdminVehicleTypes(await backendRequest<unknown>("admin/vehicle-types", { headers }));
+      if (!types) throw new BackendRequestError("Invalid vehicle categories.", 502, null);
+      return json(types);
     }
     if (!isAdminResource(resource)) return json({ message: "Unknown administration section." }, 404);
     const definition = adminResources[resource];
@@ -70,11 +71,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ res
     if (pricingSwitch && (!Array.isArray(values.expectedActiveIds) || values.expectedActiveIds.length > 100 || values.expectedActiveIds.some(id => typeof id !== "string" || !uuid.test(id)) || new Set(values.expectedActiveIds).size !== values.expectedActiveIds.length)) return json({ message: "Refresh pricing and review the configurations being replaced." }, 400);
     const allowed = new Set([...action.fields.map(field => field.name), ...(action.stops ? ["stops"] : []), ...(pricingSwitch ? ["expectedActiveIds"] : []), ...(policyActivation ? ["expectedActiveId"] : []), ...(noticeUpdate ? ["expectedVersion"] : [])]);
     if (Object.keys(values).some(key => !allowed.has(key))) return json({ message: "Unexpected form field." }, 400);
+    if (resource === "vehicle-types" && action.id === "create" && !vehicleTypeNames.includes(values.vehicleType as (typeof vehicleTypeNames)[number])) return json({ message: "Choose a supported vehicle category." }, 400);
     if (resource === "pricing" && action.id === "create" && !validPricingValues(values)) return json({ message: "Provide a complete Custom Trip rate card with valid amounts and allowances." }, 400);
     if (action.stops && (!Array.isArray(values.stops) || values.stops.length < 2 || values.stops.length > 30 || values.stops.some(stop => !isRecord(stop) || Object.keys(stop).some(key => ![...stopFields.map(field => field.name), "stopType"].includes(key))))) return json({ message: "Use a route with 2 to 30 valid stops." }, 400);
     const path = action.path.replace(":id", encodeURIComponent(typeof body.id === "string" ? body.id : ""));
-    const hasBody = Object.keys(values).length > 0;
-    const result = await backendRequest<unknown>(path, { method: action.method, headers, ...(hasBody ? { body: JSON.stringify(policyActivation ? { ...values, confirmed: true } : values) } : {}), ...(pricingSwitch ? { signal: AbortSignal.timeout(25000) } : {}) });
+    const payload = resource === "vehicle-types" && ["activate", "deactivate"].includes(action.id) ? { isActive: action.id === "activate" } : policyActivation ? { ...values, confirmed: true } : values;
+    const hasBody = Object.keys(payload).length > 0;
+    const result = await backendRequest<unknown>(path, { method: action.method, headers, ...(hasBody ? { body: JSON.stringify(payload) } : {}), ...(pricingSwitch ? { signal: AbortSignal.timeout(25000) } : {}) });
     return json(result, action.method === "POST" ? 201 : 200);
   } catch (error) { return failure(error); }
 }

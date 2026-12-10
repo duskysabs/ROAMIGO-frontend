@@ -151,3 +151,11 @@ Administration, Booking and Accounting use the feature-level `OperationsShell` w
 ## Partner integrations
 
 Admin Integrations reuses the portal shell and existing PageHeading, Card, Button, Input, FormField, Alert, EmptyState and Dialog. Read-only catalog keys have explicit expiry, a one-time secret view, usage metadata and named revocation confirmation. No shared component APIs changed. See docs/ADMIN_INTEGRATIONS.md for access boundaries and rollout. Browser, mobile and keyboard checks are not run for this addition.
+
+## Vehicle categories
+
+Admin category management reuses OperationsShell, PageHeading, Badge, Card, Button, Alert, FormField and Dialog. Vehicle and pricing editors select named categories, including inactive categories being prepared. Unverified or empty category lists block vehicle creation and category-dependent edits, with refresh recovery. The existing named people pickers, dialog footers, tariff fields, confirmations and server authorization remain unchanged. No globally shared components or shared component APIs were added.
+
+Customer Custom Trip and Tour Package flows use the booking-feature VehicleCategorySelector and VehicleCategoryIcon. They render only the actual catalog, retain native radio keyboard behavior and label each category's seat limit. Capacity warnings preserve the draft instead of silently changing vehicles. The package flow retains its fixed duration and calculated return, while Custom Trips retain editable return dates. Existing live quoting and uncertain-submission recovery are preserved. BookingVehicleShowcase demonstrates selection, capacity and empty states in `/component-showcase` without database writes. See `docs/VEHICLE_CATEGORIES.md` for setup and user-run checks.
+
+User-run integration verification on December 10, 2026: all 41 focused tests and the production build including TypeScript passed. After the native-radio ARIA correction, all seven customer vehicle tests, lint with `--max-warnings=0` and the production build including TypeScript passed again. The user reported completing the customer booking smoke checks; these were not independently observed. Dedicated keyboard, mobile, zoom and Admin browser checks remain unverified. Earlier verification entries describe their own changes, not this addition.

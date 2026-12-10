@@ -5,7 +5,7 @@ import Link from "next/link";
 import StaffIcon from "@/components/staff/StaffIcon";
 
 const groups: { title: string; description: string; resources: { key: AdminResource; icon: string }[] }[] = [
-  { title: "People & fleet", description: "Keep your team and vehicles ready for the next trip.", resources: [{ key: "staff", icon: "customers" }, { key: "drivers", icon: "customers" }, { key: "vehicles", icon: "fleet" }] },
+  { title: "People & fleet", description: "Keep your team and vehicles ready for the next trip.", resources: [{ key: "staff", icon: "customers" }, { key: "drivers", icon: "customers" }, { key: "vehicles", icon: "fleet" }, { key: "vehicle-types", icon: "fleet" }] },
   { title: "Services & pricing", description: "Manage what customers can book and how trips are priced.", resources: [{ key: "packages", icon: "bookings" }, { key: "pricing", icon: "payments" }] },
   { title: "Booking policies", description: "Set clear notice periods and payment deadlines for new bookings.", resources: [{ key: "booking-policy", icon: "calendar" }, { key: "payment-policy", icon: "payments" }] },
 ];

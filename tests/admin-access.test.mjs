@@ -10,7 +10,86 @@ async function moduleSource(path, imports = {}) {
   return url(outputText.replace(/from (["'])([^"']+)\1/g, (match, quote, name) => imports[name] ? "from " + JSON.stringify(imports[name]) : match));
 }
 const configUrl = await moduleSource("../lib/admin/config.ts");
+const vehicleTypesUrl = await moduleSource("../lib/admin/vehicle-types.ts");
+const { parseAdminVehicleTypes } = await import(vehicleTypesUrl);
 const { isAdministrator, isAdminResource, adminResources } = await import(configUrl);
+test("vehicle categories validate active and inactive rows without inventing missing categories", () => {
+  const row = { id: "11111111-1111-4111-8111-111111111111", vehicleType: "SEDAN", isActive: false };
+  assert.deepEqual(parseAdminVehicleTypes([row]), [{ id: row.id, name: "SEDAN", isActive: false }]);
+  assert.deepEqual(parseAdminVehicleTypes([{ id: row.id, name: "VAN", isActive: true }]), [{ id: row.id, name: "VAN", isActive: true }]);
+  assert.deepEqual(parseAdminVehicleTypes([]), []);
+  for (const invalid of [null, {}, [null], [{ ...row, isActive: "false" }], [{ ...row, vehicleType: "OTHER" }], [{ ...row, id: "" }], [row, row], [row, { ...row, id: "22222222-2222-4222-8222-222222222222" }]]) {
+    assert.equal(parseAdminVehicleTypes(invalid), null);
+  }
+});
+
+test("Admin category reads include inactive categories through the authenticated management endpoint", async () => {
+  const session = { status: "authenticated", user: { role: "ADMIN" } };
+  const records = [
+    { id: "11111111-1111-4111-8111-111111111111", vehicleType: "SEDAN", isActive: false },
+    { id: "22222222-2222-4222-8222-222222222222", vehicleType: "VAN", isActive: true },
+  ];
+  const result = await harness(session, undefined, undefined, "vehicle-types", records);
+  assert.equal(result.response.status, 200);
+  assert.equal(result.response.headers.get("Cache-Control"), "no-store");
+  assert.equal(result.calls.length, 1);
+  assert.equal(result.calls[0][0], "admin/vehicle-types");
+  assert.equal(result.calls[0][1].headers.Authorization, "Bearer synthetic-token");
+  assert.deepEqual(await result.response.json(), records.map(({ id, vehicleType, isActive }) => ({ id, name: vehicleType, isActive })));
+  const invalid = await harness(session, undefined, undefined, "vehicle-types", [{ id: records[0].id, name: "SEDAN" }]);
+  assert.equal(invalid.response.status, 502);
+});
+
+test("category creation leaves activation to the backend and status changes require explicit confirmation", async () => {
+  const session = { status: "authenticated", user: { role: "ADMIN" } };
+  const id = "11111111-1111-4111-8111-111111111111";
+  const created = await harness(session, { operation: "create", values: { vehicleType: "SEDAN" } }, undefined, "vehicle-types");
+  assert.equal(created.response.status, 201);
+  assert.equal(created.calls[0][0], "admin/vehicle-types");
+  assert.equal(created.calls[0][1].method, "POST");
+  assert.deepEqual(JSON.parse(created.calls[0][1].body), { vehicleType: "SEDAN" });
+  for (const operation of ["activate", "deactivate"]) {
+    const changed = await harness(session, { operation, id, values: {}, confirmed: true }, undefined, "vehicle-types");
+    assert.equal(changed.response.status, 200);
+    assert.equal(changed.calls[0][0], `admin/vehicle-types/${id}`);
+    assert.equal(changed.calls[0][1].method, "PATCH");
+    assert.deepEqual(JSON.parse(changed.calls[0][1].body), { isActive: operation === "activate" });
+    const unconfirmed = await harness(session, { operation, id, values: {} }, undefined, "vehicle-types");
+    assert.equal(unconfirmed.response.status, 400);
+    assert.equal(unconfirmed.calls.length, 0);
+  }
+  for (const body of [
+    { operation: "create", values: {} },
+    { operation: "create", values: { vehicleType: "OTHER" } },
+    { operation: "create", values: { vehicleType: "SUV", isActive: true } },
+    { operation: "activate", id, values: { isActive: false }, confirmed: true },
+    { operation: "activate", id: "../vehicles", values: {}, confirmed: true },
+    { operation: "activate", id, values: {}, confirmed: true, actorUserId: id },
+  ]) {
+    const denied = await harness(session, body, undefined, "vehicle-types");
+    assert.equal(denied.response.status, 400);
+    assert.equal(denied.calls.length, 0);
+  }
+  const foreign = await harness(session, { operation: "activate", id, values: {}, confirmed: true }, "https://foreign.example", "vehicle-types");
+  assert.equal(foreign.response.status, 403);
+  assert.equal(foreign.calls.length, 0);
+});
+
+test("category management never reaches the backend for non-Admin or unverified sessions", async () => {
+  const sessions = [
+    ...["STAFF", "CUSTOMER", "DRIVER"].map(role => [{ status: "authenticated", user: { role } }, 403]),
+    [{ status: "unauthenticated" }, 401],
+    [{ status: "unavailable" }, 503],
+  ];
+  for (const [session, status] of sessions) {
+    for (const body of [undefined, { operation: "create", values: { vehicleType: "SUV" } }]) {
+      const denied = await harness(session, body, undefined, "vehicle-types");
+      assert.equal(denied.response.status, status);
+      assert.equal(denied.calls.length, 0);
+    }
+  }
+});
+
 test("only ADMIN has administrator access", () => {
   assert.equal(isAdministrator("ADMIN"), true);
   for (const role of ["STAFF", "CUSTOMER", "DRIVER", null, undefined, "admin"]) assert.equal(isAdministrator(role), false);
@@ -51,11 +130,11 @@ async function harness(session, body, origin = "https://roamigo.example", resour
   ].join("\n"));
   const policyUrl = await moduleSource('../lib/admin/payment-policy.ts', { './config': configUrl });
   const routeUrl = await moduleSource("../app/api/admin/[resource]/route.ts", {
-    "next/server": mockUrl, "@/lib/api/backend": mockUrl, "@/lib/auth/session": mockUrl, "@/lib/admin/config": configUrl, "@/lib/admin/payment-policy": policyUrl,
+    "next/server": mockUrl, "@/lib/api/backend": mockUrl, "@/lib/auth/session": mockUrl, "@/lib/admin/config": configUrl, "@/lib/admin/payment-policy": policyUrl, "@/lib/admin/vehicle-types": vehicleTypesUrl,
   });
   const route = await import(routeUrl);
   const mock = await import(mockUrl);
-  const request = new Request("https://roamigo.example/api/admin/staff" + query, {
+  const request = new Request("https://roamigo.example/api/admin/" + resource + query, {
     method: body ? "POST" : "GET", headers: { Origin: origin, "Content-Type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });

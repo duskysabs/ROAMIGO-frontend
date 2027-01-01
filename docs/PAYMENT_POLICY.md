@@ -42,3 +42,15 @@ Backend follow-up corrected advisory-lock result deserialization; 24 focused uni
 tests, lint/build and all 28 PostgreSQL cases passed with 17 fresh local migrations.
 Stored evidence verified unchanged booking policy/deadline and activation/retirement
 audits. No hosted database changed. Automatic cancellation remains disabled.
+
+## Settings layout update
+
+The page uses the available content width with a two-column desktop layout: the editor is on the left, and the active-policy summary and live proposal preview are on the right. The columns stack below 1,100px; history follows both columns. The editor groups Payment deadline and After-cutoff handling, then shows a live proposal preview. Fixed cutoff time appears only for fixed timing; grace minutes appear only for GRACE handling. Hidden values are retained while editing but excluded from the reviewed command: departure-relative timing sends a null cutoff, and non-GRACE handling sends zero grace minutes. Required fields and existing bounds apply before review.
+
+Review changes and Cancel occupy a separate action footer. Cancel restores the active settings locally. The centered review dialog retains explicit Confirm activation and the expected active policy ID. Dismissal is disabled while saving. Failed or uncertain requests lock further activation until the current policy reloads successfully. The active summary does not show stale settings as verified after an error.
+
+Policy history starts collapsed, retains the existing 100-record API limit and states its timezone. The operational notice identifies manual overdue handling and disabled automatic cancellation/reminders without implying those functions are available. PageHeading, Panel, Badge, Modal, FormField, Input, Alert and Button are reused without new shared APIs or backend changes.
+
+Desktop browser checks completed: two-column layout with form left and summaries right, history below, live preview updating independently from the active summary and Cancel restoring it, active-policy summary, fixed-time field visibility, grace field visibility, Cancel restoring active values and hiding conditional fields, live preview, review dialog and Back to editing. No activation was submitted and no stored policy changed. Mobile and failure-state browser checks: not run. Focused draft/summary regression cases are saved in `tests/payment-policy-form.test.mjs`. Tests, lint, type checks and production build: not run. Verification commands are deferred until requested.
+
+The payment-policy spacing uses aligned desktop card headers, consistent 24px content padding, matching input/select heights, and explicit gaps between labels, controls and hints. The after-cutoff selector fills its row when no grace field is shown. Mobile uses 16px padding and input text. Desktop spacing was visually reviewed; automated checks remain deferred.

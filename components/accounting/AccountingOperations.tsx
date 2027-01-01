@@ -1,4 +1,5 @@
 "use client";
+import WorkspaceSkeleton from "@/components/staff/WorkspaceSkeleton";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Alert from "@/components/ui/alert";
@@ -136,7 +137,7 @@ export default function AccountingOperations({ resource, initialBookingId }: { r
         </fieldset>
       </form>
     </Card>}
-    {loading ? <p role="status">Loading {resource === "payments" ? "pending receipts" : "allocation requests"}...</p> :
+    {loading ? <WorkspaceSkeleton variant="cards" label={resource === "payments" ? "Loading pending receipts" : "Loading allocation requests"} /> :
       loadError ? <Alert variant="danger">{loadError} <Button variant="quiet" onClick={refresh}>Try again</Button></Alert> :
       <section aria-label={resource === "payments" ? "Pending receipts" : "Pending assignments"} className="space-y-4">
         {resource === "payments" ? page.payments.length ? page.payments.map(row => <PaymentRow key={row.id} row={row} disabled={action !== null} open={open} />) :

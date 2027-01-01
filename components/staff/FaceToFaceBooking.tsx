@@ -1,4 +1,5 @@
 "use client";
+import WorkspaceSkeleton from "@/components/staff/WorkspaceSkeleton";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Alert, Button, Input, Textarea } from "@/components/ui";
 import { PageHeading, Panel } from "./StaffUI";
@@ -35,6 +36,7 @@ export default function FaceToFaceBooking({ vehicleTypes, packages }: { vehicleT
   return <div className="staff-operator-booking space-y-5"><PageHeading title="Create face-to-face booking" description="Choose an existing Customer, review their trip and submit an operator-issued quote. Payment and assignment happen separately." />
     {context ? <><Alert title="Face-to-face booking">Customer: {customer?.name}. {reason}</Alert>{type === "custom" ? <CustomTripForm vehicleTypes={vehicleTypes} operator={context} /> : selectedPackage && <BookingWizard tourPackage={selectedPackage} vehicleTypes={vehicleTypes} operator={context} />}</> : <Panel title="Customer and service"><div className="space-y-5 p-4">
       <form onSubmit={search} className="flex flex-wrap items-end gap-3"><label className="min-w-48 flex-1">Find an existing Customer<Input value={query} onChange={event => {abort.current?.abort();setBusy(false);setQuery(event.target.value);setCustomer(null);setCustomers([]);setSearched(false);}} minLength={3} maxLength={80} required placeholder="Name or phone number" /></label><Button type="submit" className="staff-button" disabled={busy}>{busy ? "Searching..." : "Search customers"}</Button></form>
+      {busy && <WorkspaceSkeleton variant="lines" label="Searching customers" />}
       {error && <Alert variant="danger">{error}</Alert>}
       {searched && !customers.length && <p role="status">No active Customers matched. The Customer must first complete their account profile.</p>}
       {!!customers.length && <label>Customer<select value={customer?.id ?? ""} onChange={event => setCustomer(customers.find(item => item.id === event.target.value) ?? null)}><option value="">Choose a Customer</option>{customers.map(item => <option key={item.id} value={item.id}>{item.name}{item.phone ? ` (${item.phone})` : ""}</option>)}</select><small>Showing at most 20 matches. Refine the search if needed.</small></label>}

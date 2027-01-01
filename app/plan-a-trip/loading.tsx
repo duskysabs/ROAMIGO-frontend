@@ -1,11 +1,12 @@
+import { Skeleton } from "@/components/ui";
 import Footer from "@/components/footer";
 import Navbar from "@/components/navbar";
 
 function FieldSkeleton() {
   return (
     <div>
-      <div className="h-4 w-20 rounded-full bg-foreground/10" />
-      <div className="mt-3 h-12 rounded-xl border border-border bg-background" />
+      <Skeleton className="h-4 w-20" />
+      <Skeleton className="mt-3 h-12" />
     </div>
   );
 }
@@ -24,7 +25,7 @@ export default function LoadingTripOptions() {
         </header>
 
         <div
-          className="mx-auto max-w-3xl animate-pulse"
+          className="mx-auto max-w-3xl"
           role="status"
           aria-busy="true"
           aria-label="Loading trip options"
@@ -42,8 +43,8 @@ export default function LoadingTripOptions() {
           </div>
 
           <section className="rounded-3xl border border-primary/15 bg-background p-6 sm:p-8" aria-hidden="true">
-            <div className="h-7 w-36 rounded-full bg-foreground/10" />
-            <div className="mt-3 h-4 w-64 max-w-full rounded-full bg-foreground/5" />
+            <Skeleton className="h-7 w-36" />
+            <Skeleton className="mt-3 h-4 w-64 max-w-full" />
 
             <div className="mt-8 grid gap-6 sm:grid-cols-2">
               <FieldSkeleton />
@@ -54,9 +55,9 @@ export default function LoadingTripOptions() {
               <FieldSkeleton />
             </div>
 
-            <div className="mt-6 h-4 w-4/5 rounded-full bg-foreground/5" />
+            <Skeleton className="mt-6 h-4 w-4/5" />
             <div className="mt-8 flex justify-end">
-              <div className="h-12 w-full rounded-xl bg-primary/20 sm:w-52" />
+              <Skeleton className="h-12 w-full sm:w-52" />
             </div>
           </section>
         </div>

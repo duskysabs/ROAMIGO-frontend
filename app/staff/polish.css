@@ -194,27 +194,12 @@
 .staff-portal.operations-portal .staff-user > span:last-child { min-width: 0; max-width: 200px; }
 .staff-portal.operations-portal .staff-user strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.workspace-loading { max-width: 100%; }
-.workspace-loading-heading { display: grid; gap: 12px; margin: 8px 0 28px; }
-.workspace-skeleton { height: 12px; border-radius: 4px; background: var(--border); animation: workspace-pulse 1.6s ease-in-out infinite; }
-.workspace-skeleton.title { height: 26px; width: min(360px, 70%); }
-.workspace-skeleton.subtitle { width: 70%; }
-.workspace-skeleton.value { height: 32px; width: 60px; }
-.workspace-loading-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
-.workspace-loading-card, .workspace-loading-panel { border: 1px solid var(--border); background: var(--background); border-radius: 12px; padding: 20px; }
-.workspace-loading-card { display: grid; gap: 16px; }
-.workspace-loading-row { display: grid; grid-template-columns: 1fr 2fr 2fr 1fr; gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--border); }
-.workspace-loading-row:last-child { border-bottom: 0; }
-@keyframes workspace-pulse { 50% { opacity: .45; } }
-@media (prefers-reduced-motion: reduce) { .workspace-skeleton { animation: none; } }
-@media (max-width: 1100px) { .workspace-loading-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 760px) {
-  .staff-portal.operations-portal .staff-sidebar nav a { min-height: 44px; }
-  .workspace-loading-metrics { gap: 10px; }
-  .workspace-loading-card, .workspace-loading-panel { padding: 14px; }
-  .workspace-loading-row { gap: 12px; grid-template-columns: 1fr 2fr; }
-  .workspace-loading-row > :nth-child(n+3) { display: none; }
-}
+.workspace-loading { width: 100%; min-width: 0; }
+.workspace-skeleton-policy { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); gap: 24px; align-items: start; }
+.workspace-skeleton-policy > * { min-width: 0; }
+@media (max-width: 1100px) { .workspace-skeleton-policy { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .staff-portal.operations-portal .staff-sidebar nav a { min-height: 44px; } }
+
 
 /* Operations usability: shared navigation, content hierarchy and readable records. */
 .staff-portal.operations-portal .staff-brand { gap: 6px; }
@@ -314,3 +299,31 @@
 .operations-booking-entry h3 { padding: 20px 20px 0; font-size: 13px; font-weight: 650; }
 
 @media(max-width:760px){.operations-records button,.operations-records .operations-detail-actions a { min-height: 44px; }}
+
+.staff-portal .staff-dialog.staff-dialog-side {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(672px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+.staff-portal .staff-dialog.staff-dialog-side[open] { display: flex; flex-direction: column; }
+.staff-portal .staff-dialog.staff-dialog-side.wide { width: min(960px, calc(100vw - 64px)); }
+.staff-portal .staff-dialog.staff-dialog-side::backdrop { backdrop-filter: none; }
+.staff-portal .staff-dialog.staff-dialog-side > header { flex-shrink: 0; }
+.staff-portal .staff-dialog.staff-dialog-side > .staff-dialog-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .staff-portal .staff-dialog.staff-dialog-side,
+  .staff-portal .staff-dialog.staff-dialog-side.wide { width: 100vw; }
+}

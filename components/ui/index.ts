@@ -14,3 +14,5 @@ export { default as PageHeader } from "./page-header";
 export type { PageHeaderProps } from "./page-header";
 export { default as Textarea } from "./textarea";
 export type { TextareaProps } from "./textarea";
+export { default as Skeleton } from "./skeleton";
+export type { SkeletonProps } from "./skeleton";

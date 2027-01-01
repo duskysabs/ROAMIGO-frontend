@@ -1,4 +1,5 @@
 "use client";
+import WorkspaceSkeleton from "@/components/staff/WorkspaceSkeleton";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -162,7 +163,7 @@ export default function BookingReviewDetails({ id, actorUserId, isAdmin }: { id:
   }
 
   if (state.status === "loading") {
-    return <><PageHeading title="Booking review" description="Loading the live booking review..." /><Panel><p className="staff-empty" role="status">Loading booking review...</p></Panel></>;
+    return <><PageHeading title="Booking review" description="Review the booking request and recorded details." /><WorkspaceSkeleton variant="detail" label="Loading booking review" /></>;
   }
 
   if (state.status === "error") {

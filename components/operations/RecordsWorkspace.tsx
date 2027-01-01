@@ -1,6 +1,6 @@
 "use client";
+import WorkspaceSkeleton from "@/components/staff/WorkspaceSkeleton";
 
-import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Button from '@/components/ui/button';
@@ -39,15 +39,14 @@ export function BookingRecord({id, onClose, returnTo}: {id:string;onClose?:()=>v
   const summary=data?.rows[0],guidance=summary?bookingGuidance(summary):null;
   const groups=bookingActivityGroups(data?.rows.slice(1)||[]);
   const body=<div className="operations-detail-body" aria-busy={!data&&!error}>
-    <div className="operations-detail-actions"><Button variant="outline" size="sm" disabled={!data&&!error} onClick={refreshDetails}>Refresh details</Button>{onClose&&<Link href={`/staff/bookings/${id}?returnTo=${encodeURIComponent(recordsReturnPath(returnTo))}`}>Open booking page</Link>}</div>
-    {error?<Alert variant="danger"><p>{error}</p><Button variant="outline" size="sm" onClick={refreshDetails}>Retry booking details</Button></Alert>:!data?<p role="status">Loading booking details...</p>:!summary?<Empty text="No booking details returned. Refresh to retry."/>:<>
+    {error?<Alert variant="danger"><p>{error}</p><Button variant="outline" size="sm" onClick={refreshDetails}>Retry booking details</Button></Alert>:!data?<WorkspaceSkeleton variant="detail" label="Loading booking details" />:!summary?<div className="space-y-3"><Empty text="No booking details returned."/><Button variant="outline" size="sm" onClick={refreshDetails}>Retry booking details</Button></div>:<>
       {guidance&&<Panel title={guidance.title} subtitle="Next step"><div className="staff-form-pad"><p>{guidance.description}</p>{guidance.action&&<div className="operations-detail-actions"><Button href={guidance.action.href} size="sm">{guidance.action.label}</Button></div>}</div></Panel>}
       <Panel title="Booking summary"><RecordFields row={summary}/></Panel>
       <nav className="operations-record-tabs" aria-label="Booking activity sections">{groups.map((group,index)=><a key={group.title} href={`#booking-${id}-activity-${index}`}>{group.title} ({group.rows.length})</a>)}</nav>
       {groups.map((group,index)=><section key={group.title} id={`booking-${id}-activity-${index}`} aria-label={group.title} className="operations-booking-activity"><Panel title={group.title} subtitle={`${group.rows.length} recorded entries`}>{group.rows.length?group.rows.map(row=><div key={row.id} className="operations-booking-entry"><h3>{row.fields.Section||'Recorded activity'}</h3><RecordFields row={row}/></div>):<Empty text={group.empty}/>}</Panel></section>)}
     </>}
   </div>;
-  return onClose?<Modal title="Booking details" onClose={onClose} wide>{body}</Modal>:<><PageHeading title="Booking details" description="Booking, financial evidence and Driver activity in one record." action={<Button href={recordsReturnPath(returnTo)} variant="outline">Back to records</Button>}/>{body}</>;
+  return onClose?<Modal title="Booking details" onClose={onClose} placement="side" wide>{body}</Modal>:<><PageHeading title="Booking details" description="Booking, financial evidence and Driver activity in one record." action={<Button href={recordsReturnPath(returnTo)} variant="outline">Back to records</Button>}/>{body}</>;
 }
 
 function Calendar({month,rows,open}: {month:string;rows:OperationsRecord[];open:(id:string)=>void}) {
@@ -119,7 +118,7 @@ export default function RecordsWorkspace({resource, initialView='all', initialSe
     </div>
     {resource==='payments'&&<Alert title={view==='pending'?'Pending payment records':view==='history'?'Payment history':'All payment records'}>{view==='pending'?'Pending includes recorded PayMongo checkouts and manual receipts awaiting a result. It does not mean payment succeeded.':view==='history'?'History includes successful, failed, rejected and other resolved payment records. Check each status, channel and method before treating it as a collection.':'Online checkouts and manual receipts appear here once recorded. Bookings with no payment record are shown under Customer balances & deadlines.'}</Alert>}
     {data?.metrics.length?<Stats items={data.metrics.map(metric=>({...metric,note:period?`Selected month: ${month}`:'Recorded totals'}))}/>:null}
-    {loading?<p role="status" className="staff-empty">Loading live records...</p>:error?<Alert variant="danger"><p>{error}</p><Button variant="outline" size="sm" onClick={refreshRecords}>Retry records</Button></Alert>:data&&<>
+    {loading?<WorkspaceSkeleton variant={resource === "calendar" ? "calendar" : report ? "report" : "table"} label="Loading live records" />:error?<Alert variant="danger"><p>{error}</p><Button variant="outline" size="sm" onClick={refreshRecords}>Retry records</Button></Alert>:data&&<>
       {report&&data.rows.length>0&&<Panel title="Status breakdown" subtitle="Counts for the selected month"><div className="operations-report-bars">{data.rows.map(row=>{
         const count=Number(row.fields.Bookings||row.fields.Transactions||0);
         return <div key={row.id}><div><span>{Object.values(row.fields).slice(0,resource==='reports'?1:3).join(' / ').replaceAll('_',' ')}</span><strong>{count}</strong></div><progress aria-label={`${Object.values(row.fields)[0]} count`} value={count} max={Math.max(totalCounts,1)}/></div>;
@@ -129,7 +128,7 @@ export default function RecordsWorkspace({resource, initialView='all', initialSe
         {!report&&<div className="staff-pagination"><span>Page {page} of {Math.max(1,Math.ceil(data.total/30))}</span><div><Button variant="outline" size="sm" disabled={page===1} onClick={()=>updateFilters({page:String(page-1)})}>Previous</Button><Button variant="outline" size="sm" disabled={page*30>=data.total} onClick={()=>updateFilters({page:String(page+1)})}>Next</Button></div></div>}
       </Panel>
     </>}
-    {selected&&<Modal title="Record details" onClose={()=>setSelected(null)}><RecordFields row={selected}/>{selected.bookingId&&<div className="staff-form-pad"><Button onClick={()=>{setBooking(selected.bookingId!);setSelected(null);}}>Open booking & activity</Button></div>}</Modal>}
+    {selected&&<Modal title="Record details" onClose={()=>setSelected(null)} placement="side"><RecordFields row={selected}/>{selected.bookingId&&<div className="staff-form-pad"><Button onClick={()=>{setBooking(selected.bookingId!);setSelected(null);}}>Open booking & activity</Button></div>}</Modal>}
     {booking&&<BookingRecord key={booking} id={booking} returnTo={returnTo} onClose={()=>setBooking(null)}/>}
   </div>;
 }

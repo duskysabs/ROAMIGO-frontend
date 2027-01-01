@@ -1,1 +1,1 @@
-export default function Loading() { return <p role="status" className="p-6 text-muted-foreground">Loading administration...</p>; }
+export { default } from '@/components/staff/WorkspaceLoading';

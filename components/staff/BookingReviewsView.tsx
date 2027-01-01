@@ -1,4 +1,5 @@
 "use client";
+import WorkspaceSkeleton from "@/components/staff/WorkspaceSkeleton";
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -127,7 +128,7 @@ export default function BookingReviewsView() {
       </select>
     </div>
     <Panel title="Pending booking reviews" subtitle={state.status === "ready" ? `${filtered.length} matching requests` : "Live booking review queue"}>
-      {state.status === "loading" ? <p className="staff-empty" role="status">Loading booking reviews...</p> : null}
+      {state.status === "loading" ? <WorkspaceSkeleton variant="table" label="Loading booking reviews" /> : null}
       {state.status === "error" ? <div className="staff-form-pad"><p className="staff-error" role="alert">{state.message}</p><Button size="sm" className="staff-button" onClick={retry}>Try again</Button></div> : null}
       {state.status === "ready" ? <>
         <div className="staff-table-wrap staff-responsive-table">

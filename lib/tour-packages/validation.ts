@@ -105,13 +105,17 @@ export function validateBookingDetails(
   }
 
   if (!draft.pickupLocation.trim()) {
-    errors.pickupLocation = "Enter a pickup location.";
+    errors.pickupLocation = "Enter the requested pickup / drop-off location.";
   } else if (draft.pickupLocation.trim().length > 255) {
     errors.pickupLocation = "Use 255 characters or fewer.";
+  } else if (!draft.pickupPlace?.placeId || draft.pickupPlace.formattedAddress !== draft.pickupLocation) {
+    errors.pickupLocation = "Choose the pickup / drop-off location from the suggestions.";
   }
 
   if (draft.specialRequests.length > 2000) {
     errors.specialRequests = "Use 2,000 characters or fewer.";
+  } else if (`Requested pickup / drop-off location: ${draft.pickupLocation.trim()}\nSpecial requests: ${draft.specialRequests.trim()}`.length > 2000) {
+    errors.specialRequests = "Shorten the location or special requests. Combined notes must fit within 2,000 characters.";
   }
 
   return errors;

@@ -43,5 +43,7 @@ test('record pages and return navigation reject unsafe or malformed values',()=>
   for(const value of [null,'0','-1','1.5','9999999999999999','oops'])assert.equal(recordsPageNumber(value),1);
   const target='/accounting/payments?view=pending&search=Synthetic&page=2';
   assert.equal(recordsReturnPath(target),target);
+  const customer='/staff/customers?search=Santos&page=2&detail='+id;
+  assert.equal(recordsReturnPath(customer),customer);
   for(const value of ['https://foreign.example','//foreign.example','/admin','/staff/bookings/other','/staff/bookings#hidden','/accounting/payments\\evil',undefined])assert.equal(recordsReturnPath(value),'/staff/bookings');
 });

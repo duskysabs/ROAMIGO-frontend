@@ -84,6 +84,14 @@ export default function PublicFooter({ compact = false }: { compact?: boolean })
                 </Link>
               </li>
             ))}
+            <li>
+              <Link
+                href="/developers"
+                className="inline-flex min-h-8 items-center hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+              >
+                Developers
+              </Link>
+            </li>
           </ul>
         </div>
       </div>

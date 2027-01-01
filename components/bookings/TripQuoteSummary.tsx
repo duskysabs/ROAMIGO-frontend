@@ -1,53 +1,41 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Alert from "@/components/ui/alert";
 import Button from "@/components/ui/button";
-import { formatCurrency } from "@/lib/bookings/display";
-import type { RoutePreview, TripQuote } from "@/lib/bookings/integration";
+import Card from "@/components/ui/card";
+import { formatCurrency, formatDuration } from "@/lib/bookings/display";
+import type { TripQuote } from "@/lib/bookings/integration";
+import TripPricingBreakdown from "./TripPricingBreakdown";
 
-export default function TripQuoteSummary({ route, quote, busy, uncertain, onQuote, onSubmit, operatorMode = false }: {
-  operatorMode?: boolean;
-  route: RoutePreview;
-  quote: TripQuote | null;
-  busy: boolean;
-  uncertain: boolean;
-  onQuote: () => void;
-  onSubmit: () => void;
+export default function TripQuoteSummary({ quote, busy, updating, error, uncertain, onQuote, onSubmit, review = false, operatorMode = false }: {
+  operatorMode?: boolean; review?: boolean; quote: TripQuote | null; busy: boolean; updating: boolean;
+  error: string | null; uncertain: boolean; onQuote: () => void; onSubmit: () => void;
 }) {
   const [confirmedQuote, setConfirmedQuote] = useState("");
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const expired = quote ? Date.parse(quote.expiresAt) <= now : false;
-  const metrics = quote ?? route;
-  return (
-    <section className="mt-6 space-y-4 rounded-xl border border-border p-5" aria-label="Route and quotation">
-      <h3 className="font-semibold">Route Estimate</h3>
-      <dl className="grid grid-cols-2 gap-4 text-sm">
-        <div><dt className="text-muted-foreground">Distance</dt><dd className="mt-1 font-medium">{metrics.totalDistanceKm} km</dd></div>
-        <div><dt className="text-muted-foreground">Driving time</dt><dd className="mt-1 font-medium">{metrics.estimatedDurationMinutes} minutes</dd></div>
-      </dl>
-      <p className="text-xs text-muted-foreground">Driving time excludes planned stops. Your selected departure and return times define your requested schedule.</p>
-      {quote && <>
-        <div className="border-t border-border pt-4">
-          <p className="text-sm text-muted-foreground">Quoted trip price</p>
-          <p className="mt-1 text-2xl font-bold">{formatCurrency(Number(quote.finalQuotedPrice))}</p>
-          <p className="mt-2 text-base text-muted-foreground">Valid until {new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Manila", hour12: true }).format(new Date(quote.expiresAt))} (Philippine time, UTC+8)</p>
-        </div>
-        {expired && !uncertain && <Alert variant="warning">This quote has expired. Request a fresh quote before submitting.</Alert>}
-      </>}
-      {uncertain ? <>
-        <Alert variant="warning">We could not confirm the submission result. Retry to recover the same booking, before starting another request.</Alert>
-        <Button type="button" disabled={busy} onClick={onSubmit}>{busy ? "Checking request..." : "Retry submission"}</Button>
-        {!operatorMode && <Button href="/my-bookings" target="_blank" rel="noopener noreferrer" variant="outline" className="ml-0 sm:ml-3">Check My Bookings in another tab</Button>}
-      </> : !quote || expired ? (
-        <Button type="button" disabled={busy} onClick={onQuote}>{busy ? "Preparing quote..." : quote ? "Refresh quote" : "Get quotation"}</Button>
-      ) : (
-        <div className="space-y-4">{operatorMode && <label><input type="checkbox" checked={confirmedQuote === quote.quoteId} onChange={event => setConfirmedQuote(event.target.checked ? quote.quoteId : "")} />I reviewed the Customer, route, schedule and quoted amount. Submit this face-to-face booking without recording payment or reserving a vehicle.</label>}<Button type="button" disabled={busy || (operatorMode && confirmedQuote !== quote.quoteId)} onClick={onSubmit}>{busy ? "Submitting..." : "Submit booking request"}</Button></div>
-      )}
-    </section>
-  );
+  return <Card padding="sm" role="region" className={`${review ? "" : "mt-6 "}min-w-0 space-y-4 sm:p-5`} aria-label="Your quotation" aria-busy={updating}>
+    <h3 className="text-lg font-semibold">Your Quotation</h3>
+    <div role="status" aria-live="polite" className={review ? "min-h-48" : "min-h-36"}>
+      {quote ? <>
+        <p className="break-words text-3xl font-bold tabular-nums text-primary">{formatCurrency(Number(quote.finalQuotedPrice))}</p>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">Valid until {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", hour12: true, timeZone: "Asia/Manila" }).format(new Date(quote.expiresAt))} (Philippine time).</p>
+        <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-border pt-4 text-sm">
+          <div><dt className="text-muted-foreground">Distance</dt><dd className="mt-1 font-medium">{quote.totalDistanceKm} km</dd></div>
+          <div className="min-w-0"><dt className="text-muted-foreground">Estimated drive</dt><dd className="mt-1 break-words font-medium">{formatDuration(quote.estimatedDurationMinutes, "long")}</dd></div>
+        </dl>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">Driving time excludes time at stops.</p>
+      </> : <p className="text-sm text-muted-foreground">{updating ? "Updating quotation..." : error ? "Quotation unavailable." : "Complete your schedule, vehicle and route to see your quotation. It updates automatically as you make changes."}</p>}
+    </div>
+    {quote?.pricingBreakdown && <details className="border-t border-border text-sm"><summary className="min-h-11 cursor-pointer rounded-lg py-3 font-semibold focus-visible:outline-2 focus-visible:outline-primary">View price breakdown</summary><TripPricingBreakdown breakdown={quote.pricingBreakdown} /></details>}
+    {error && !uncertain && <><Alert variant="warning">{error}</Alert><Button type="button" variant="outline" disabled={busy} onClick={onQuote}>Retry quotation</Button></>}
+    {uncertain ? <>
+      <Alert variant="warning">We could not confirm the submission result. Retry to recover the same booking before starting another request.</Alert>
+      <Button type="button" disabled={busy} onClick={onSubmit}>{busy ? "Checking request..." : "Retry same submission"}</Button>
+      {!operatorMode && <Button href="/my-bookings" target="_blank" rel="noopener noreferrer" variant="outline">Check my bookings</Button>}
+    </> : review && <>
+      <label className="flex min-h-11 items-start gap-3 border-t border-border pt-4 text-base leading-6"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-primary" disabled={!quote || busy || updating} checked={Boolean(quote && confirmedQuote === quote.quoteId)} onChange={event => setConfirmedQuote(event.target.checked && quote ? quote.quoteId : "")} /><span>I have checked my trip details and quoted total.</span></label>
+      <Button type="button" size="lg" className="w-full" disabled={busy || updating || !quote || confirmedQuote !== quote.quoteId} onClick={onSubmit}>{busy ? "Creating booking..." : operatorMode ? "Submit booking request" : "Proceed to payment"}</Button>
+      <p className="text-sm leading-6 text-muted-foreground">{operatorMode ? "A quotation does not reserve a vehicle or driver. Payment and final assignment are handled after submission." : "A quotation does not reserve a vehicle or driver. Your booking is created before payment, subject to availability and any required review. Final assignment is confirmed separately."}</p>
+    </>}
+  </Card>;
 }

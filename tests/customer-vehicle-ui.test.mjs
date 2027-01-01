@@ -69,8 +69,9 @@ test("passenger increases disable undersized categories and explain an invalid e
   assert.equal(inputs[0].props.disabled, true);
   assert.equal(inputs[1].props.disabled, true);
   assert.equal(inputs[1].props.checked, true);
-  assert.equal(inputs[1].props.disabled, true);
-  assert.match(inputs[1].props["aria-describedby"], /capacity/);
+  assert.ok(inputs.every(input => input.props["aria-invalid"] === undefined));
+  assert.ok(inputs[1].props["aria-describedby"].split(" ").includes("test-vehicle-capacity"));
+  assert.ok(tree.some(node => node.props?.id === "test-vehicle-capacity"));
   assert.equal(inputs[2].props.disabled, false);
   assert.ok(tree.some(node => node.props?.children === "Your group needs more seats. Choose another vehicle category."));
   inputs[1].props.onChange({ currentTarget: { checked: true } });
@@ -91,6 +92,10 @@ test("empty catalogs, groups beyond all capacities and stale selections have exp
   assert.equal(stale.find(node => node.props?.role === "alert").props.children, "Choose a vehicle category again.");
   const invalid = nodes(Selector({ ...props, error: "Choose a vehicle category." }));
   assert.ok(invalid.find(node => node.type === "fieldset").props["aria-describedby"].includes("test-vehicle-error"));
+  for (const input of invalid.filter(node => node.type === "input")) {
+    assert.equal(input.props["aria-invalid"], undefined);
+    assert.ok(input.props["aria-describedby"].split(" ").includes("test-vehicle-error"));
+  }
 });
 
 test("each known vehicle has a distinct decorative silhouette and readable category name", () => {

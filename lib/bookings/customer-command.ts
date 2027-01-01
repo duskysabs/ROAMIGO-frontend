@@ -3,7 +3,7 @@ import { clearAccessToken, getAccessToken, getSessionState } from "@/lib/auth/se
 import { parseAdvancePolicy } from "./advance-policy";
 
 const fields = {
-  "bookings/quote": ["bookingType", "tourPackageId", "vehicleTypeId", "startDatetime", "endDatetime", "passengerCount", "notes", "routePlaceIds", "stops"],
+  "bookings/quote": ["bookingType", "tourPackageId", "vehicleTypeId", "startDatetime", "endDatetime", "passengerCount", "notes", "routePlaceIds", "routeStopMinutes", "stops"],
   bookings: ["quoteId", "idempotencyKey", "requestReviewIfUnavailable"],
 };
 

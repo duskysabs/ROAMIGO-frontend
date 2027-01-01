@@ -5,9 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import LogoutButton from "@/components/auth/LogoutButton";
+import { AccountingRecoveryNotice, AccountingRecoveryProvider } from '@/components/accounting/AccountingRecovery';
 import StaffIcon from "@/components/staff/StaffIcon";
 import { useMobileNavigation } from "@/components/staff/useMobileNavigation";
 import type { SessionUser } from "@/lib/auth/types";
+import './workspace.css';
 import { isOperationsLinkActive, operationsInboxHref, operationsNavigation, type OperationsSection } from "@/lib/operations/navigation";
 
 type Props = {
@@ -18,7 +20,11 @@ type Props = {
   onNavigate?: () => void;
 };
 
-export default function OperationsShell({ user, section, children, feedback, onNavigate }: Props) {
+export default function OperationsShell(props: Props) {
+  return <AccountingRecoveryProvider key={props.user.id} actorId={props.user.id}><OperationsShellContent {...props} /></AccountingRecoveryProvider>;
+}
+
+function OperationsShellContent({ user, section, children, feedback, onNavigate }: Props) {
   const pathname = usePathname();
   const [expanded, setExpanded] = useState<Record<OperationsSection, boolean>>({ administration: section === "administration", booking: section === "booking", accounting: section === "accounting" });
   const { open, setOpen, sidebarRef, mainRef, toggleRef } = useMobileNavigation();
@@ -38,7 +44,7 @@ export default function OperationsShell({ user, section, children, feedback, onN
   return <div className={`staff-portal operations-portal ${section === "administration" ? "admin-portal" : section === "accounting" ? "accounting-portal" : "booking-portal"}`}>
     <a className="staff-skip" href={`#${contentId}`}>Skip to content</a>
     <aside ref={sidebarRef} id="operations-navigation" className={`staff-sidebar ${open ? "is-open" : ""}`}>
-      <button className="staff-nav-close" aria-label="Close operations navigation" onClick={() => setOpen(false)}>×</button>
+      <button className="staff-nav-close" aria-label="Close operations navigation" onClick={() => setOpen(false)}><StaffIcon name="close" /></button>
       <Link href="/staff" className="staff-brand" onClick={closeNavigation}>
         <Image src="/images/staff/dashboard-imgPlanetjLogo1.png" alt="Planet J Rent A Car" width={54} height={54} />
         <span><strong>ROAMIGO</strong><small>Operations Portal</small></span>
@@ -49,7 +55,7 @@ export default function OperationsShell({ user, section, children, feedback, onN
           <h2 id={`operations-${group.id}-heading`} className="operations-nav-heading"><button type="button" className="operations-group-toggle"
             aria-expanded={expanded[group.id]} aria-controls={`operations-${group.id}-links`}
             onClick={() => setExpanded(current => ({ ...current, [group.id]: !current[group.id] }))}>
-            <span>{group.label}</span><span className="operations-group-chevron" aria-hidden="true">{expanded[group.id] ? "⌄" : "›"}</span>
+            <span>{group.label}</span><span className="operations-group-chevron" aria-hidden="true"><StaffIcon name={expanded[group.id] ? "chevron-down" : "chevron-right"} /></span>
           </button></h2>
           <nav id={`operations-${group.id}-links`} hidden={!expanded[group.id]} aria-label={`${group.label} navigation`}>{group.links.map(link => <Link key={link.href} href={link.href}
             aria-current={isOperationsLinkActive(pathname, link.href) ? "page" : undefined} onClick={closeNavigation}>
@@ -67,12 +73,12 @@ export default function OperationsShell({ user, section, children, feedback, onN
     </aside>
     {open ? <button className="staff-backdrop" aria-label="Close navigation" onClick={() => setOpen(false)} /> : null}
     <div ref={mainRef} className="staff-main"><header className="staff-topbar">
-      <button ref={toggleRef} className="staff-menu-toggle" aria-label="Toggle operations navigation" aria-expanded={open} aria-controls="operations-navigation" onClick={() => setOpen(!open)}>☰</button>
+      <button ref={toggleRef} className="staff-menu-toggle" aria-label="Toggle operations navigation" aria-expanded={open} aria-controls="operations-navigation" onClick={() => setOpen(!open)}><StaffIcon name="menu" /></button>
       <div className="operations-page-context"><small>{isInbox ? "Operations" : currentGroup?.label}</small><strong>{title}</strong></div>
       <div className="staff-topbar-actions"><Link className="staff-notification-link" href={operationsInboxHref} aria-label="View notifications"><StaffIcon name="notifications" /></Link>
         <div className="staff-user"><span className="staff-avatar">{name.slice(0, 2).toUpperCase()}</span><span><strong title={name}>{name}</strong><small>{role} · Operations</small></span></div>
       </div>
-    </header><main id={contentId} tabIndex={-1} className={`staff-content${section === "administration" ? " space-y-5" : ""}`}>{children}</main></div>
+    </header><main id={contentId} tabIndex={-1} className={`staff-content${section === "administration" ? " space-y-5" : ""}`}><AccountingRecoveryNotice />{children}</main></div>
     {feedback}
   </div>;
 }

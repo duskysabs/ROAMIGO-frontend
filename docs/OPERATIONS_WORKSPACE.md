@@ -25,6 +25,8 @@ Use `/operations` to enter the Booking and Accounting workspace, or `/admin` to 
 
 ## Administration in the shared workspace
 
+Administration uses OperationsShell alongside Booking and Accounting. Admin sees the three collapsible categories in that order, with Overview, Payment Policy, Booking Notice Policy, Staff, Vehicles, Vehicle Categories, Drivers, Tour Packages, Pricing and Integrations inside Administration. Staff sees Booking and Accounting only. Notifications, profile, help and sign-out remain shared.
+
 Administration uses OperationsShell alongside Booking and Accounting. Admin sees the three collapsible categories in that order, with Overview, Payment Policy, Booking Notice Policy, Staff, Vehicles, Vehicle Categories, Drivers, Tour Packages and Pricing inside Administration. Staff sees Booking and Accounting only. Notifications, profile, help and sign-out remain shared.
 
 Vehicle Categories manages category creation and activation using existing Admin endpoints. Vehicles and Pricing include inactive categories for preparation before customer visibility is enabled. See VEHICLE_CATEGORIES.md for the setup sequence and verification status.
@@ -92,3 +94,9 @@ Frontend regression tests: 184 passed. Frontend ESLint, TypeScript (no emit), an
 Validation fixed fleet record type narrowing, effect-triggered state updates, stale Admin UI test mocks and capitalization expectations, and invalid ARIA on native category radios while retaining descriptive capacity errors. A live Supabase check exposed cached authenticated image responses after removal; downloads now use unique cache keys and a focused regression covers this behavior.
 
 The final Supabase production-server round trip passed upload, download, replacement (changed bytes confirmed), removal and 404 after removal. A generated 16px solid-color image was used only on an existing synthetic Staff record with no prior photo; its empty-photo state was restored. The temporary verification server was stopped.
+
+## Upstream merge validation
+
+The resolved merge retains the incoming partner integrations, Custom Trip tariff validation, named Staff/Driver pickers, accounting recovery tools, responsive workspaces and shared nested-dialog Escape handling. The current Admin overview, policy layouts, directories, photo storage, skeletons and side drawers are preserved. Side placement is an opt-in extension of the shared Dialog, avoiding separate modal implementations.
+
+Merged backend validation passed 635 unit tests, 163 HTTP tests, 3 standalone Sedan tariff cases, lint and production build. Merged frontend regression tests, lint and production build passed; dialog interaction cases also cover Escape isolation, busy dismissal protection and opt-in side frames. Browser reinspection was unavailable in this chat. The destructive PostgreSQL integration suites remain not run because no isolated test database is configured.

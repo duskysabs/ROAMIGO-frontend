@@ -3,7 +3,7 @@ import { validPolicyValues } from '@/lib/admin/payment-policy';
 import { NextResponse } from "next/server";
 import { backendRequest, BackendRequestError } from "@/lib/api/backend";
 import { getAccessToken, getSessionState } from "@/lib/auth/session";
-import { adminResources, isAdminResource, isAdministrator, isRecord, stopFields } from "@/lib/admin/config";
+import { adminResources, isAdminResource, isAdministrator, isRecord, stopFields, validPricingValues } from "@/lib/admin/config";
 import { parseAdminVehicleTypes, vehicleTypeNames } from "@/lib/admin/vehicle-types";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -37,9 +37,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ reso
     const definition = adminResources[resource];
     const page = Number(new URL(request.url).searchParams.get("page") ?? "1");
     if (!Number.isSafeInteger(page) || page < 1) return json({ message: "Invalid page." }, 400);
+    const input = new URL(request.url).searchParams;
+    if (input.has("eligibleDriver") && (resource !== "staff" || input.get("eligibleDriver") !== "true")) return json({ message: "Invalid record search." }, 400);
+    if (input.has("search") && !["staff", "drivers", "vehicles"].includes(resource)) return json({ message: "Invalid record search." }, 400);
     if (resource === "staff") {
       const params = new URL(request.url).searchParams;
-      const allowed = new Set(["page", "search", "employmentStatus", "accountStatus", "hasDriver", "id"]);
+      const allowed = new Set(["page", "search", "employmentStatus", "accountStatus", "hasDriver", "eligibleDriver", "id"]);
       if ([...params.keys()].some(key => !allowed.has(key) || params.getAll(key).length !== 1)) return json({ message: "Invalid staff filters." }, 400);
       if (params.has("id")) {
         const id = params.get("id")!;
@@ -55,6 +58,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ reso
         if (value !== null && !(choices as readonly string[]).includes(value)) return json({ message: "Invalid staff filters." }, 400);
         if (value !== null) query.set(key, value);
       }
+      if (params.get("eligibleDriver") === "true") { query.set("hasDriver", "false"); query.set("employmentStatus", "ACTIVE"); query.set("accountStatus", "ACTIVE"); }
       return json(await backendRequest("admin/staff?" + query.toString(), { headers }));
     }
     if (resource === "vehicles" || resource === "drivers") {
@@ -107,6 +111,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ res
     const allowed = new Set([...action.fields.map(field => field.name), ...(action.stops ? ["stops"] : []), ...(pricingSwitch ? ["expectedActiveIds"] : []), ...(policyActivation ? ["expectedActiveId"] : []), ...(noticeUpdate ? ["expectedVersion"] : [])]);
     if (Object.keys(values).some(key => !allowed.has(key))) return json({ message: "Unexpected form field." }, 400);
     if (resource === "vehicle-types" && action.id === "create" && !vehicleTypeNames.some(name => name === values.vehicleType)) return json({ message: "Choose a supported vehicle category." }, 400);
+    if (resource === "pricing" && action.id === "create" && !validPricingValues(values)) return json({ message: "Provide a complete Custom Trip rate card with valid amounts and allowances." }, 400);
     if (action.stops && (!Array.isArray(values.stops) || values.stops.length < 2 || values.stops.length > 30 || values.stops.some(stop => !isRecord(stop) || Object.keys(stop).some(key => ![...stopFields.map(field => field.name), "stopType"].includes(key))))) return json({ message: "Use a route with 2 to 30 valid stops." }, 400);
     const path = action.path.replace(":id", encodeURIComponent(typeof body.id === "string" ? body.id : ""));
     const payload = resource === "vehicle-types" && (action.id === "activate" || action.id === "deactivate")

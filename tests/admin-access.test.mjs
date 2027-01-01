@@ -14,7 +14,6 @@ const fleetUrl = await moduleSource("../lib/admin/fleet.ts", { "./config": confi
 const vehicleTypesUrl = await moduleSource("../lib/admin/vehicle-types.ts");
 const { parseAdminVehicleTypes } = await import(vehicleTypesUrl);
 const { isAdministrator, isAdminResource, adminResources } = await import(configUrl);
-
 test("vehicle categories validate active and inactive rows without inventing missing categories", () => {
   const row = { id: "11111111-1111-4111-8111-111111111111", vehicleType: "SEDAN", isActive: false };
   assert.deepEqual(parseAdminVehicleTypes([row]), [{ id: row.id, name: "SEDAN", isActive: false }]);
@@ -91,6 +90,7 @@ test("category management never reaches the backend for non-Admin or unverified 
     }
   }
 });
+
 test("only ADMIN has administrator access", () => {
   assert.equal(isAdministrator("ADMIN"), true);
   for (const role of ["STAFF", "CUSTOMER", "DRIVER", null, undefined, "admin"]) assert.equal(isAdministrator(role), false);
@@ -119,13 +119,13 @@ test("only known sections and relative backend paths are configured", () => {
   }
 });
 let counter = 0;
-async function harness(session, body, origin = "https://roamigo.example", resource = "staff", backendResult = [], query = "") {
+async function harness(session, body, origin = "https://roamigo.example", resource = "staff", responseBody = [], query = "") {
   const mockUrl = url([
     "export const state = { calls: [] };",
     "export class BackendRequestError extends Error { constructor(message,status,body){super(message);this.status=status;this.body=body;} }",
     "export const getSessionState = async () => (" + JSON.stringify(session) + ");",
     "export const getAccessToken = async () => 'synthetic-token';",
-    "export const backendRequest = async (...args) => { state.calls.push(args); return " + JSON.stringify(backendResult) + "; };",
+    "export const backendRequest = async (...args) => { state.calls.push(args); return " + JSON.stringify(responseBody) + "; };",
     "export const NextResponse = { json: (...args) => Response.json(...args) };",
     "export const instance = " + (++counter) + ";",
   ].join("\n"));
@@ -174,6 +174,47 @@ test("valid Admin read forwards the server token to the known endpoint", async (
   assert.equal(result.calls[0][1].headers.Authorization, "Bearer synthetic-token");
 });
 
+test("named staff picker forwards server-side eligibility and paginated search", async () => {
+  const result = await harness({ status: "authenticated", user: { role: "ADMIN" } }, undefined, undefined, "staff", [], "?page=2&search=Maria%20Santos&eligibleDriver=true");
+  assert.equal(result.response.status, 200);
+  const target = new URL(result.calls[0][0], "https://backend.example/");
+  assert.equal(target.pathname, "/admin/staff");
+  assert.deepEqual(Object.fromEntries(target.searchParams), { limit: "20", page: "2", search: "Maria Santos", hasDriver: "false", employmentStatus: "ACTIVE", accountStatus: "ACTIVE" });
+});
+
+test("driver picker encodes a name as a search value without forwarding injected filters", async () => {
+  const result = await harness({ status: "authenticated", user: { role: "ADMIN" } }, undefined, undefined, "drivers", [], "?search=Rafael%26role%3DADMIN");
+  assert.equal(result.response.status, 200);
+  const target = new URL(result.calls[0][0], "https://backend.example/");
+  assert.equal(target.pathname, "/staff/drivers");
+  assert.equal(target.searchParams.get("search"), "Rafael&role=ADMIN");
+  assert.equal(target.searchParams.has("role"), false);
+});
+
+test("picker filters reject invalid scope, oversized searches and ineligible callers", async () => {
+  for (const [resource, query] of [["packages", "?search=Maria"], ["drivers", "?eligibleDriver=true"], ["staff", "?eligibleDriver=false"], ["staff", "?search=" + "a".repeat(101)], ["staff", "?page=0"]]) {
+    const result = await harness({ status: "authenticated", user: { role: "ADMIN" } }, undefined, undefined, resource, [], query);
+    assert.equal(result.response.status, 400); assert.equal(result.calls.length, 0);
+  }
+  for (const role of ["STAFF", "CUSTOMER", "DRIVER"]) {
+    const result = await harness({ status: "authenticated", user: { role } }, undefined, undefined, "staff", [], "?eligibleDriver=true");
+    assert.equal(result.response.status, 403); assert.equal(result.calls.length, 0);
+  }
+});
+
+test("Admin category choices include categories without vehicles and inactive categories", async () => {
+  const categories = [
+    { id: "11111111-1111-4111-8111-111111111111", vehicleType: "SUV", isActive: true },
+    { id: "22222222-2222-4222-8222-222222222222", vehicleType: "MINIBUS", isActive: false },
+  ];
+  const result = await harness({ status: "authenticated", user: { role: "ADMIN" } }, undefined, undefined, "vehicle-types", categories);
+  assert.equal(result.response.status, 200);
+  assert.equal(result.calls[0][0], "admin/vehicle-types");
+  assert.deepEqual(await result.response.json(), categories.map(row => ({ id: row.id, name: row.vehicleType, isActive: row.isActive })));
+  const invalid = await harness({ status: "authenticated", user: { role: "ADMIN" } }, undefined, undefined, "vehicle-types", [{ id: "broken" }]);
+  assert.equal(invalid.response.status, 502);
+});
+
 test("pricing switches require explicit confirmation and a bounded unique set of UUIDs", async () => {
   const session = { status: "authenticated", user: { role: "ADMIN" } };
   const id = "11111111-1111-4111-8111-111111111111";
@@ -190,6 +231,18 @@ test("pricing switches require explicit confirmation and a bounded unique set of
   assert.equal(valid.response.status, 201);
   assert.equal(valid.calls[0][0], `admin/pricing-configurations/${id}/switch`);
   assert.deepEqual(JSON.parse(valid.calls[0][1].body), { expectedActiveIds: [previous] });
+});
+
+test('pricing creation allows complete category tariffs and rejects partial or invalid rate cards', async () => {
+  const session = { status: 'authenticated', user: { role: 'ADMIN' } };
+  const values = { vehicleTypeId: '11111111-1111-4111-8111-111111111111', baseRate: 2500, minimumFare: 2500, includedDistanceKm: 40, includedMinutes: 240, ratePerKm: 25, ratePerHour: 200, packageVehicleSurcharge: 300, minAdjustmentPct: 0, maxAdjustmentPct: 0, effectiveFrom: '2099-01-01T00:00:00Z' };
+  const valid = await harness(session, { operation: 'create', values }, undefined, 'pricing');
+  assert.equal(valid.response.status, 201);
+  assert.equal(JSON.parse(valid.calls[0][1].body).packageVehicleSurcharge, 300);
+  for (const changed of [{ includedMinutes: 1441 }, { ratePerKm: -1 }, { minimumFare: 0 }, { ratePerHour: '200' }, { ratePerHour: undefined }, { baseRate: 0.001 }]) {
+    const result = await harness(session, { operation: 'create', values: { ...values, ...changed } }, undefined, 'pricing');
+    assert.equal(result.response.status, 400); assert.equal(result.calls.length, 0);
+  }
 });
 
 
@@ -222,7 +275,6 @@ test('payment policy activation validates settings, reviewed version and confirm
   const foreign = await harness(session, { operation: 'activate', values, confirmed: true }, 'https://foreign.example', 'payment-policy');
   assert.equal(foreign.response.status, 403); assert.equal(foreign.calls.length, 0);
 });
-
 
 test("staff filters are validated and forwarded before backend pagination", async () => {
   const session = { status: "authenticated", user: { role: "ADMIN" } };

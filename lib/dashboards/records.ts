@@ -39,3 +39,7 @@ export function dashboardMoney(value: string) {
 export function dashboardDate(value: string) {
   return new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
 }
+export function dashboardReference(value: string) {
+  if (!id(value)) invalid();
+  return value.slice(0, 8).toUpperCase();
+}

@@ -33,7 +33,7 @@ test("queue parsing rejects malformed results and assignment failures remain pen
   assert.match(assignmentMessage({ status: "ASSIGNED" }), /assigned and dispatched/);
 });
 let instance = 0;
-async function harness(role, body, origin = "https://roamigo.example", resource = "payments", query = "") {
+async function harness(role, body, origin = "https://roamigo.example", resource = "payments", query = "", recoveryActor) {
   const mockUrl = url([
     "export const state = { calls: [] };",
     "export class BackendRequestError extends Error { constructor(message,status,body){super(message);this.status=status;this.body=body;} }",
@@ -51,7 +51,7 @@ async function harness(role, body, origin = "https://roamigo.example", resource 
   const route = await import(routeUrl);
   const mock = await import(mockUrl);
   const request = new Request("https://roamigo.example/api/accounting/" + resource + query, {
-    method: body ? "POST" : "GET", headers: { Origin: origin, "Content-Type": "application/json" },
+    method: body ? "POST" : "GET", headers: { Origin: origin, "Content-Type": "application/json", ...(recoveryActor ? { 'X-Recovery-Actor': recoveryActor } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const response = await route[body ? "POST" : "GET"](request, { params: Promise.resolve({ resource }) });
@@ -92,6 +92,34 @@ test("active staff roles forward only known queues and server token", async () =
     assert.equal(saved.calls[0][0], "staff/bookings/" + id + "/payments/manual");
     assert.equal(JSON.parse(saved.calls[0][1].body).reference, "RECEIPT-001");
   }
+});
+
+test('online payment support forwards only confirmed booking ID and reason to the fixed provider commands', async () => {
+  for (const operation of ['reconcile', 'expire']) {
+    const command = { operation, id, values: { reason: 'Investigating synthetic checkout' }, confirmed: true };
+    for (const role of ['STAFF', 'ADMIN']) {
+      const result = await harness(role, command, undefined, 'online-payments');
+      assert.equal(result.response.status, 201);
+      assert.equal(result.calls[0][0], `staff/bookings/${id}/payments/paymongo/${operation}`);
+      assert.deepEqual(JSON.parse(result.calls[0][1].body), command.values);
+    }
+    for (const role of ['CUSTOMER', 'DRIVER', null]) {
+      const result = await harness(role, command, undefined, 'online-payments');
+      assert.equal(result.response.status, role ? 403 : 401); assert.equal(result.calls.length, 0);
+    }
+    for (const values of [{ ...command.values, amount: '6500.00' }, { ...command.values, sessionId: 'fake' }, { ...command.values, role: 'ADMIN' }, { reason: 'x' }]) {
+      const result = await harness('ADMIN', { ...command, values }, undefined, 'online-payments');
+      assert.equal(result.response.status, 400); assert.equal(result.calls.length, 0);
+    }
+    const foreign = await harness('ADMIN', command, 'https://outside.example', 'online-payments');
+    assert.equal(foreign.response.status, 403); assert.equal(foreign.calls.length, 0);
+    assert.equal(commandPath('payments', command), null);
+  }
+});
+
+test('a stale browser account cannot replay a saved financial action as another operator', async () => {
+  const result = await harness('ADMIN', receipt, undefined, undefined, undefined, 'previous-operator');
+  assert.equal(result.response.status, 409); assert.equal(result.calls.length, 0);
 });
 
 

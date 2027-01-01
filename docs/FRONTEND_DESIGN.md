@@ -52,7 +52,7 @@ When adding or materially changing a shared component:
 
 ### Online booking notice
 
-Custom Trip and Tour Package forms load the backend booking advance policy through `useBookingAdvancePolicy`. `BookingAdvanceNotice` is a booking-feature composition of the existing Alert and Button, not a new global UI component. Calendars use the server-provided earliest departure date. Online customer date/time selections use Asia/Manila; staff face-to-face scheduling remains unchanged. Missing policy settings block progression and provide a retry without discarding the draft. Quote requests refresh the policy, and policy rejection responses discard only the invalid quote and return the customer to date selection.
+Custom Trip and Tour Package forms load the backend booking advance policy through `useBookingAdvancePolicy`. `BookingAdvanceNotice` is a booking-feature composition of the existing Alert and Button, not a new global UI component. Calendars use the server-provided earliest departure date. Online customer date/time selections use Asia/Manila; staff face-to-face scheduling remains unchanged. Missing policy settings block progression and provide a retry without discarding the draft. The server validates the current policy on quote and submission requests. Policy rejection responses discard the invalid quote and return the customer to date selection.
 
 Administrators manage the policy at `/admin/booking-policy` through existing PageHeading, Panel, Input, Button and Alert components. Concurrent edits reload the saved policy instead of overwriting it. Payment deadlines are independent.
 
@@ -78,7 +78,7 @@ All Custom Trip location roles are Cebu-only. Search and authoritative place-ID 
 
 LocationField displays verified selections as a short name plus a wrapping full address and a labelled Change location button. Changing a location clears its selected ID and focuses the search input. Selecting a suggestion focuses the replacement Change location control. Search suggestions show both the short name and full address. Status announcements remain available without repeating a visible confirmation beneath every selected card.
 
-TripRouteStep uses conversational field labels and a single Cebu search instruction. Optional stop activity and time fields are inside native details disclosures. Values remain in the draft when collapsed; validation errors open the applicable disclosure. TripField's opt-in `readable` setting increases booking-feature labels and errors without changing existing consumers' sizing. Route inputs and supporting text use 16px text; selected names use 18px text. Existing shared Button, Input, Card and Alert APIs and global tokens are unchanged.
+TripRouteStep uses conversational field labels and a single Cebu search instruction. Optional stop activities are inside native details disclosures. Activity values remain in the draft when collapsed, and activity errors open the applicable disclosure. Customers do not enter per-stop durations. TripField's opt-in `readable` setting increases booking-feature labels and errors without changing existing consumers' sizing. Route inputs and supporting text use 16px text; selected names use 18px text. Existing shared Button, Input, Card and Alert APIs and global tokens are unchanged.
 
 View larger map opens the booking-specific BookingMapDialog, using a native modal dialog, shared Button and the existing map canvas. Escape and Close map dismiss it; cleanup restores page scrolling and prior focus. Form editing is not dependent on the map. Show entire route restores the overview, and Lock map remains available for touch scrolling. Endpoint symbols and intermediate stop numbers are consistent in form, map and review.
 
@@ -97,7 +97,25 @@ Reuse `TripDatePicker` for all date fields. Booking consumers opt into `shortcut
 - Arrow keys navigate suggestions, Enter selects, Escape closes, and Tab leaves the field. Loading, empty, selected, unavailable, and rate-limit messages are announced through a status region.
 - Production search uses `/api/locations/autocomplete`, which forwards to the backend. Provider credentials stay on the backend.
 - `/component-showcase` includes a working example with a local search adapter for suggestions, a slow response, no results, service errors, and rate limits. Example place IDs are never used in the booking flow.
-- `TripQuoteSummary` is specific to the Custom Trip flow. Shared buttons, alerts, inputs, and cards retain their existing APIs.
+- Tour Package pickup uses this same search control. Editing a selected address clears its place ID and requires another suggestion selection. The selected address is saved as a requested pickup / drop-off meeting point in booking notes. It does not alter the backend's fixed package itinerary or add transfer-distance pricing.
+- `TripQuoteSummary` is reused by Custom Trip and Tour Package booking. Shared buttons, alerts, inputs, and cards retain their existing APIs.
+
+### Booking review and payment
+
+- Both forms use `BookingProgress`, `TripDetailsStep`, `TripReviewStep` and `TripQuoteSummary`. Details stay within `max-w-3xl`; route and review expand to `max-w-5xl`. Packages derive estimated return from their duration and show a fixed itinerary separately from the requested meeting point.
+- `useLiveQuote` waits 600 ms after a valid request snapshot changes. It aborts obsolete requests, ignores late results, hides prices that do not match the current draft and refreshes expired quotes. Quoting keeps the fields interactive. Errors provide an explicit retry. Quote updates pause during submission and uncertain-result recovery so the original quote and idempotency key remain available.
+- The quote card reserves space for its price and route metrics. Amounts use tabular numerals. Customers confirm the current quote before choosing Proceed to payment. A changed quote requires confirmation again.
+- The created booking determines whether checkout is available. Payment review blocks checkout. The checkout confirmation repeats the total and explains the test environment before opening PayMongo. Checkout requests have a timeout and retain conservative reload recovery after an uncertain response.
+- The hosted checkout return route redirects to the booking details with a presentation flag. `PaymentResultDialog` displays server-recorded paid, pending, failed, refunded or unavailable states. Returning from checkout does not mark a booking paid. Pending and unavailable results offer a read-only status check.
+- `Dialog` is exported from `components/ui`. It uses native modal focus containment, a labelled heading, Escape and a visible Close control, viewport-constrained scrolling and focus restoration. A pending command can temporarily disable dismissal.
+- Dialog accepts optional `footer` and `size="wide"` props. A footer keeps header and actions fixed within the viewport while the middle section scrolls. External submit buttons must target the form's stable ID. Use wide for dense record details or long forms; existing consumers retain the default width and scrolling. BookingFlowShowcase includes a long editor, fixed actions and a simulated busy state.
+- `TripTimePicker` opens this dialog with a radial clock, separate hour/minute modes, AM/PM, exact numeric input and Apply/Cancel. Clock controls support arrow-key focus movement. Editing stays local until Apply. Time changes do not animate.
+- `BookingStatusBadge` uses informational tokens for active trip states, success for paid/completed, warning for pending/review, danger for failed/rejected/blocked, and neutral for cancelled/expired/unknown. Every pill includes a text label.
+- Custom review uses the verified road route returned with its current quotation through `BookingMapPreview`. `RouteMap` reuses `BookingMapCanvas` for saved stop coordinates in package itineraries and booking details, including dispatched bookings. It does not claim live tracking or road routing. Ordered stop text remains available when map loading fails. Draft selections still require the verified service-area marker; saved locations are geographically bounded for display.
+- `/component-showcase` includes the real clock, quotation states, customer status pills and dialog through `BookingFlowShowcase`.
+- `TripPricingBreakdown` is a booking-feature composition reused by the quote panel and booking details. It displays the server's base price, included allowances, excess distance/time charges, minimum-fare adjustment and service total. The showcase uses explicitly labelled illustrative rates. The Admin pricing workspace reuses its existing fields, cards and activation dialog for complete per-category rate cards and a separate package surcharge. See `ADMIN_PRICING.md` for rollout requirements.
+
+Verification for these changes: tests, lint, type checks and production build are not run. Run the focused booking tests and application checks before merge, then verify both booking flows and hosted checkout return at desktop and mobile widths.
 
 ## Pull request expectations
 
@@ -130,6 +148,71 @@ Administration, Booking and Accounting use the feature-level `OperationsShell` w
 
 `RecordsWorkspace` and `WorkspaceViews` are feature compositions of existing Button, Alert, StaffUI Panel/Modal/Badge/Stats and labelled tables. They own the calendar, drill-down and report layout rather than adding globally shared components. Payment deadline badges use warning for Due within 3 days and danger for Overdue; both are represented in OperationsUIShowcase. See OPERATIONS_RECORDS.md for data semantics and verification status.
 
+Operational directories, accounting queues and record pages share the scoped
+`components/operations/workspace.css` composition: readable fields, wrapping
+actions, 44px controls and consistent heading/filter/content order. Fleet and
+Customer cards use `WorkspaceCards` and `WorkspaceFields`; notifications use
+`NotificationInbox`. These reuse the existing Card, Button, Badge and semantic
+tokens. Below 760px, the booking calendar presents a daily agenda with explicit
+day navigation and booking actions. Desktop retains the month view.
+
+`StaffUI.Modal` delegates to the shared native `Dialog`, keeping its existing
+title, children, onClose and wide API. Optional placement and dismissible props preserve side drawers and save protection. Busy and footer props provide
+pending-action dismissal protection and fixed actions. The default footer is
+Close details. Forms with footer submit buttons use a stable form ID. Use
+explicit Close or Escape to dismiss, and preserve focus when refreshed rows
+replace the original trigger. OperationsUIShowcase includes default/wide long
+dialogs, simulated saving, directory and notification examples.
+
+The receipt booking picker is an accounting-feature composition using existing
+booking reads. Show the customer's name, schedule, route and full quote before
+receipt evidence; retain selection through search errors. The operator enters
+the exact amount. See OPERATIONS_RECORDS.md for URL-state conventions,
+verification and the boundary between presentation checks and live financial
+verification.
+
+Online booking details compose existing operational controls for provider
+reconciliation and unpaid checkout expiry. Financial commands share an
+operator-scoped recovery provider inside OperationsShell; pending requests appear
+inline and survive refresh, with explicit retry and fixed original values. See
+ACCOUNTING_RECOVERY.md for the command, account and browser-storage boundaries.
+The shared Dialog contains Escape cancellation within the top dialog, preserving
+booking details and focus underneath nested payment support. The operations
+showcase includes a nested confirmation example; its public API is unchanged.
+
+## Partner integrations
+
+Admin Integrations reuses the portal shell and existing PageHeading, Card, Button, Input, FormField, Alert, EmptyState and Dialog. Read-only catalog keys have explicit expiry, a one-time secret view, usage metadata and named revocation confirmation. No shared component APIs changed. See docs/ADMIN_INTEGRATIONS.md for access boundaries and rollout. Browser, mobile and keyboard checks are not run for this addition.
+
+## Vehicle categories
+
+Admin category management reuses OperationsShell, PageHeading, Badge, Card, Button, Alert, FormField and Dialog. Vehicle and pricing editors select named categories, including inactive categories being prepared. Unverified or empty category lists block vehicle creation and category-dependent edits, with refresh recovery. The existing named people pickers, dialog footers, tariff fields, confirmations and server authorization remain unchanged. No globally shared components or shared component APIs were added.
+
+Customer Custom Trip and Tour Package flows use the booking-feature VehicleCategorySelector and VehicleCategoryIcon. They render only the actual catalog, retain native radio keyboard behavior and label each category's seat limit. Capacity warnings preserve the draft instead of silently changing vehicles. The package flow retains its fixed duration and calculated return, while Custom Trips retain editable return dates. Existing live quoting and uncertain-submission recovery are preserved. BookingVehicleShowcase demonstrates selection, capacity and empty states in `/component-showcase` without database writes. See `docs/VEHICLE_CATEGORIES.md` for setup and user-run checks.
+
+User-run integration verification on December 10, 2026: all 41 focused tests and the production build including TypeScript passed. After the native-radio ARIA correction, all seven customer vehicle tests, lint with `--max-warnings=0` and the production build including TypeScript passed again. The user reported completing the customer booking smoke checks; these were not independently observed. Dedicated keyboard, mobile, zoom and Admin browser checks remain unverified. Earlier verification entries describe their own changes, not this addition.
+
+## Trip review layout
+
+Custom Trip review places the schedule, group and ordered route in the main column, with a non-sticky map and a single quotation panel alongside it on desktop. On narrow screens these sections follow the same reading order in one column. Departure and return use stacked, divided rows with separate date and time lines, followed by a compact passenger and vehicle row. The time zone is explained once. Place names lead each stop, while labelled native disclosures retain the full addresses. Activities and multiline notes remain visible. Quiet edit buttons reopen the existing steps without changing the draft. Package review reuses these summaries and labels its route action Edit meeting point because the itinerary is fixed. Its operator-configured stop durations remain visible.
+
+The map's opt-in `review` presentation omits duplicate metric and address lists because the adjacent route and quotation already own that information. The default route-step map retains both. Review uses smaller controls without changing panning, zoom, locking, larger-map dismissal or tile recovery. Distances and driving times appear in the current quotation, and its complete server-provided price breakdown is available through a disclosure. The quote confirmation remains tied to its quote ID. Updating quotations block confirmation and submission; uncertain-result recovery remains outside the disabled details fieldset. The reservation and payment explanation appears beside the submission action instead of a separate repeated notice.
+
+This change reuses Card, Button, Alert, TripPricingBreakdown, RouteLocationIcon, VehicleCategoryIcon, BookingMapCanvas and BookingMapDialog without changing global shared component APIs or styles. BookingReviewShowcase adds a synthetic full-review example with ready, updating, unavailable and recovery states to `/component-showcase`. It creates no quotations, bookings or payments. Backend pricing, departure/return validation, live quote endpoints, idempotency and payment handling are unchanged.
+
+Custom Trip stop details now accept activity notes only. Legacy per-stop duration values are cleared when restoring a login draft and ignored during validation, note serialization and quotation. Requests retain the backend's ordered `routeStopMinutes` array with zero values for every location. This means no per-stop duration is declared; it does not promise instantaneous stops or change the requested departure/return schedule. The reserved schedule still drives server-side time pricing and must accommodate the verified driving route. Fixed package itinerary durations and Admin configuration are unchanged.
+
+Verification for this cleanup: tests, lint, type checks, builds and browser checks are **not run**. Existing validation records above apply to earlier changes. From the `feat/trip-review-ui` checkout, install dependencies and run:
+
+```bash
+npm ci
+node --test tests/booking-route-ui.test.mjs tests/booking-controls.test.mjs tests/custom-trip-review.test.mjs tests/package-booking-recovery.test.mjs tests/live-quote.test.mjs tests/custom-trip-pricing.test.mjs
+npm run lint -- --max-warnings=0
+npm run build
+```
+
+Check `/component-showcase` and both customer booking flows at desktop and phone widths and at 200% zoom. Verify full-address and pricing disclosures, edit/back draft retention, map controls, quote refresh and retry, per-quote confirmation, and recovery after an uncertain submission using isolated test data. Do not treat this presentation cleanup as approval of operating rates or a verified live payment.
+
 ## Admin vehicle categories
 
 Vehicle Categories reuses AdminWorkspace, StaffUI PageHeading and the existing Card, Button, Alert, EmptyState, FormField and Input components. The feature-local field renderer supports named category choices and labelled hints instead of manual category IDs. Inactive categories remain selectable in vehicle and pricing setup, with their status stated in the option label. Missing or unavailable category data blocks vehicle submission and supports retry through Refresh records. No global component APIs, tokens or showcase variants are changed. Setup and unexecuted verification commands are documented in VEHICLE_CATEGORIES.md.
@@ -146,7 +229,7 @@ TripDetailsStep retains the upstream optional `durationMinutes` contract for the
 
 Reuse StaffUI `Modal` with `placement="side"` for booking details, record drill-downs and staff resource details. Multi-field Admin editors use the same drawer; package route editors and booking details opt into `wide`. Short confirmations and single-field Admin actions remain centered.
 
-The side variant anchors to the right, fills the viewport height and keeps its labelled header outside the scrolling body. On mobile it fills the screen. Native modal focus containment, Escape, Close, backdrop dismissal, body scroll locking and focus restoration use the existing shared dialog. Admin saving disables dismissal with `dismissible={false}`. The side variant does not blur the underlying list.
+The side variant anchors to the right, fills the viewport height and keeps its labelled header outside the scrolling body. On mobile it fills the screen. Native modal focus containment, Escape, Close, body scroll locking and focus restoration use the shared Dialog. Escape stops propagation so a nested confirmation does not dismiss its parent. Admin saving disables dismissal with `dismissible={false}`. The side variant does not blur the underlying list.
 
 OperationsUIShowcase includes working standard and wide drawers with long content, plus a centered confirmation. No new globally shared component is introduced. Desktop browser verification confirmed the booking drawer opens on the right, loads live details, scrolls its body with the header visible and closes with Escape. Admin form interaction and mobile browser checks: not run. Automated tests, lint, type checks and builds: not run.
 

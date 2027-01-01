@@ -1,18 +1,20 @@
 import { humanizeBookingValue } from "@/lib/bookings/display";
 
+const info = "bg-info-surface text-info ring-info-border";
+const success = "bg-success-surface text-success ring-success-border";
+const warning = "bg-warning-surface text-warning ring-warning-border";
+const danger = "bg-danger-surface text-danger ring-danger-border";
+const neutral = "bg-surface-warm text-muted-foreground ring-border";
 const statusStyles: Record<string, string> = {
-  CONFIRMED: "bg-emerald-50 text-emerald-800 ring-emerald-200",
-  DISPATCHED: "bg-blue-50 text-blue-800 ring-blue-200",
-  IN_PROGRESS: "bg-blue-50 text-blue-800 ring-blue-200",
-  COMPLETED: "bg-slate-100 text-slate-700 ring-slate-200",
-  CANCELLED: "bg-slate-100 text-slate-700 ring-slate-200",
-  REJECTED: "bg-red-50 text-red-800 ring-red-200",
-  EXPIRED: "bg-slate-100 text-slate-700 ring-slate-200",
+  CONFIRMED: info, DISPATCHED: info, IN_PROGRESS: info, ASSIGNED: info,
+  PAID: success, COMPLETED: success, REFUNDED: success,
+  PAID_AWAITING_ASSIGNMENT: info, AWAITING_PAYMENT: warning, BOOKING_REVIEW: warning, PENDING: warning, PROCESSING: warning,
+  CANCELLED: neutral, EXPIRED: neutral, REJECTED: danger, FAILED: danger, BLOCKED: danger,
 };
 
 export default function BookingStatusBadge({ status }: { status: string }) {
   const styles =
-    statusStyles[status] ?? "bg-amber-50 text-amber-900 ring-amber-200";
+    statusStyles[status.trim().toUpperCase().replaceAll(" ", "_")] ?? neutral;
 
   return (
     <span

@@ -2,13 +2,17 @@ export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9
 export const paymentMethods = ["BANK_TRANSFER", "E_WALLET", "CASH", "OTHER"] as const;
 export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 export type QueueResource = "payments" | "assignments";
-export type AccountingCommand = { operation: "record" | "approve" | "reject" | "retry"; id: string; values: Record<string, string>; confirmed: true };
+export type CommandResource = QueueResource | "online-payments";
+export type AccountingCommand = { operation: "record" | "approve" | "reject" | "retry" | "reconcile" | "expire"; id: string; values: Record<string, string>; confirmed: true };
 
 export function commandPath(resource: string, body: unknown): { path: string; values: Record<string, string> } | null {
   if (!isRecord(body) || Object.keys(body).some(key => !["operation", "id", "values", "confirmed"].includes(key)) ||
       typeof body.id !== "string" || !uuidPattern.test(body.id) || body.confirmed !== true || !isRecord(body.values)) return null;
   const values = body.values;
   const reason = typeof values.reason === "string" ? values.reason.trim() : "";
+  if (resource === 'online-payments' && ['reconcile', 'expire'].includes(String(body.operation)) && reason.length >= 3 && reason.length <= 500 && Object.keys(values).every(key => key === 'reason')) {
+    return { path: `staff/bookings/${body.id}/payments/paymongo/${body.operation}`, values: { reason } };
+  }
   if (resource === "assignments" && body.operation === "retry" && Object.keys(values).length === 0) {
     return { path: "staff/assignment-requests/" + body.id + "/retry", values: {} };
   }

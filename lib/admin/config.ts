@@ -1,7 +1,7 @@
 export type AdminResource = "staff" | "vehicles" | "vehicle-types" | "drivers" | "packages" | "pricing" | "payment-policy" | "booking-policy";
 export type AdminField = {
   name: string; label: string; kind?: "text" | "number" | "date" | "datetime-local" | "textarea" | "select";
-  options?: readonly string[]; optional?: boolean; min?: number; max?: number; step?: string; maxLength?: number; hint?: string;
+  options?: readonly string[]; optional?: boolean; clearable?: boolean; min?: number; max?: number; step?: string; maxLength?: number; hint?: string;
 };
 export type AdminAction = {
   id: string; label: string; method: "POST" | "PATCH" | "PUT" | "DELETE"; path: string;
@@ -15,6 +15,29 @@ const staffProfile = [field("firstName", "First Name", { maxLength: 100 }), fiel
 const vehicle = [field("vehicleTypeId", "Vehicle Type ID", { hint: "Use an existing vehicle type ID from a vehicle or the vehicle catalog below." }), field("plateNumber", "Plate Number", { maxLength: 30 }), field("vehicleModel", "Vehicle Model", { maxLength: 150 }), number("passengerCapacity", "Passenger Capacity", 1), select("fuelType", "Fuel Type", ["GASOLINE", "DIESEL", "ELECTRIC", "HYBRID"]), number("fuelEfficiency", "Fuel Efficiency (km/L)", 0.01, "0.01"), field("yearModel", "Model Year", { kind: "number", min: 1900, max: new Date().getUTCFullYear() + 1 }), field("color", "Color", { maxLength: 80 })];
 const license = [field("licenseNumber", "Licence Number", { maxLength: 100 }), field("licenseExpiry", "Licence Expiry", { kind: "date" })];
 const packageFields = [field("packageName", "Package Name", { maxLength: 150 }), field("description", "Description", { kind: "textarea", maxLength: 5000 }), number("basePrice", "Base Price (PHP)", 0, "0.01"), number("estimatedDurationMinutes", "Duration (Minutes)", 1)];
+export const pricingRateFields = [
+  { name: "minimumFare", label: "Minimum Custom Trip fare (PHP)", kind: "number", min: 0.01, max: 9999999999.99, step: "0.01", hint: "The lowest trip service total for this category." },
+  { name: "includedDistanceKm", label: "Included distance (km)", kind: "number", min: 0, max: 9999999999.99, step: "0.01", hint: "Distance covered by the base price." },
+  { name: "includedMinutes", label: "Included reserved time (minutes)", kind: "number", min: 0, max: 1440, step: "1", hint: "For example, 240 minutes is 4 hours. Includes driving and waiting." },
+  { name: "ratePerKm", label: "Excess distance rate (PHP/km)", kind: "number", min: 0, max: 9999999999.99, step: "0.01", hint: "Applies only beyond the included distance." },
+  { name: "ratePerHour", label: "Excess time rate (PHP/hour)", kind: "number", min: 0, max: 9999999999.99, step: "0.01", hint: "Applies beyond included time and is prorated by the minute." },
+  { name: "packageVehicleSurcharge", label: "Tour Package vehicle surcharge (PHP)", kind: "number", min: 0, max: 9999999999.99, step: "0.01", hint: "Added to the package price separately from the Custom Trip base price." },
+] as const satisfies readonly AdminField[];
+
+export function validPricingValues(values: Record<string, unknown>): boolean {
+  const monetary = (value: unknown, minimum = 0) => typeof value === "number" && Number.isFinite(value) && value >= minimum && value <= 9999999999.99 && Math.abs(value * 100 - Math.round(value * 100)) < 0.001;
+  if (!monetary(values.baseRate) || !monetary(values.minAdjustmentPct) || !monetary(values.maxAdjustmentPct) || Number(values.minAdjustmentPct) > Number(values.maxAdjustmentPct)) return false;
+  const custom = pricingRateFields.filter(item => item.name !== "packageVehicleSurcharge");
+  const supplied = custom.filter(item => values[item.name] !== undefined);
+  if (supplied.length && supplied.length !== custom.length) return false;
+  for (const item of pricingRateFields) {
+    const value = values[item.name];
+    if (value === undefined) continue;
+    if (item.name === "includedMinutes") { if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 1440) return false; }
+    else if (!monetary(value, item.min)) return false;
+  }
+  return true;
+}
 export const stopFields: readonly AdminField[] = [
   field("locationName", "Location Name", { maxLength: 150 }), field("formattedAddress", "Address", { maxLength: 255 }),
   field("activity", "Activity", { maxLength: 255 }), number("latitude", "Latitude", -90, "any"),
@@ -30,7 +53,7 @@ export const adminResources: Record<AdminResource, AdminDefinition> = {
   'payment-policy': { title: 'Payment Policy', description: 'Calendar-day deadlines for new bookings. Existing deadlines stay unchanged.', listPath: 'admin/payment-policies', actions: [{ id: 'activate', label: 'Activate Payment Policy', method: 'POST', path: 'admin/payment-policies/activate', fields: [number('daysBefore', 'Calendar Days Before Departure'), number('cutoffMinute', 'Cutoff Minute'), select('lateBookingMode', 'After-cutoff Bookings', ['REJECT','GRACE','REVIEW']), number('graceMinutes', 'Grace Minutes')], confirmation: 'Activate this policy for new bookings only.' }] },
   staff: { title: "Staff", description: "Onboard existing Auth identities and maintain employment records.", listPath: "admin/staff", paginated: true, actions: [
     { id: "create", label: "Create Staff Profile", method: "POST", path: "admin/staff", fields: [field("userId", "Auth User ID", { hint: "An existing Supabase Auth account without an application profile is required." }), ...staffProfile] },
-    { id: "edit", label: "Edit Profile", method: "PATCH", path: "admin/staff/:id/profile", record: true, fields: staffProfile },
+    { id: "edit", label: "Edit Profile", method: "PATCH", path: "admin/staff/:id/profile", record: true, fields: staffProfile.map(item => ({ ...item, optional: item.optional || item.name === "phoneNumber", clearable: ["birthDate", "homeAddress"].includes(item.name) })) },
     { id: "employment", label: "Change Employment Status", method: "PATCH", path: "admin/staff/:id/employment-status", record: true, fields: [select("employmentStatus", "Employment Status", ["ACTIVE", "INACTIVE", "SUSPENDED"])], confirmation: "Changing employment can revoke access and affect a linked Driver. Confirm the selected status." },
   ] },
   vehicles: { title: "Vehicles", description: "Maintain vehicle records, readiness and designated Driver pairings.", listPath: "staff/vehicles", paginated: true, actions: [
@@ -55,7 +78,7 @@ export const adminResources: Record<AdminResource, AdminDefinition> = {
   ] },
   pricing: { title: "Pricing", description: "Create effective pricing configurations and control activation.", listPath: "admin/pricing-configurations", actions: [
     { id: "switch", label: "Switch Pricing", method: "POST", path: "admin/pricing-configurations/:id/switch", record: true, fields: [], confirmation: "Replace overlapping active pricing for this vehicle category." },
-    { id: "create", label: "Create Pricing Configuration", method: "POST", path: "admin/pricing-configurations", fields: [field("vehicleTypeId", "Vehicle Type ID"), number("baseRate", "Base Rate (PHP)", 0, "0.01"), number("minAdjustmentPct", "Minimum Adjustment (%)", 0, "0.01"), number("maxAdjustmentPct", "Maximum Adjustment (%)", 0, "0.01"), field("effectiveFrom", "Effective From", { kind: "datetime-local" }), field("effectiveUntil", "Effective Until", { kind: "datetime-local", optional: true })] },
+    { id: "create", label: "Create Pricing Configuration", method: "POST", path: "admin/pricing-configurations", fields: [field("vehicleTypeId", "Vehicle Type ID"), number("baseRate", "Custom Trip Base Price (PHP)", 0, "0.01"), ...pricingRateFields, number("minAdjustmentPct", "Minimum Adjustment (%)", 0, "0.01"), number("maxAdjustmentPct", "Maximum Adjustment (%)", 0, "0.01"), field("effectiveFrom", "Effective From", { kind: "datetime-local" }), field("effectiveUntil", "Effective Until", { kind: "datetime-local", optional: true })] },
     { id: "activate", label: "Activate Pricing", method: "POST", path: "admin/pricing-configurations/:id/activate", record: true, fields: [], confirmation: "Activate this configuration? Overlapping active periods are rejected by the backend." },
     { id: "deactivate", label: "Deactivate Pricing", method: "POST", path: "admin/pricing-configurations/:id/deactivate", record: true, fields: [], confirmation: "Deactivate this configuration? New quotes need an active effective price." },
   ] },

@@ -13,6 +13,7 @@ const mapUrl = await compile('../lib/bookings/route-map.ts');
 const typesUrl = await compile('../lib/bookings/types.ts');
 const displayUrl = await compile('../lib/bookings/display.ts');
 const policyUrl = await compile('../lib/bookings/advance-policy.ts');
+const vehicleIconUrl = await compile('../components/bookings/VehicleCategoryIcon.tsx', { 'react/jsx-runtime': data('export const jsx=(type,props)=>({type,props});export const jsxs=jsx;') });
 const { formatDuration } = await import(displayUrl);
 const nodes = tree => !tree || typeof tree !== 'object' ? [] : Array.isArray(tree) ? tree.flatMap(nodes) : [tree, ...nodes(tree.props?.children)];
 let instance = 0;
@@ -33,6 +34,7 @@ async function harness(path, imports = {}) {
     '@/lib/bookings/integration': mockUrl, '@/lib/bookings/route-map': mapUrl,
     '@/lib/bookings/types': typesUrl, '@/lib/bookings/display': displayUrl,
     '@/lib/bookings/advance-policy': policyUrl, ...imports,
+    './VehicleCategoryIcon': vehicleIconUrl,
   });
   const { default: Component } = await import(moduleUrl);
   const { state } = await import(mockUrl);
@@ -76,16 +78,17 @@ test('selected address wraps in full and Change location returns to the search f
   assert.ok(nodes(h.render({ ...props, stop: changed })).some(node => node.props?.role === 'combobox'));
 });
 
-test('stop details start collapsed, reveal errors and preserve existing values', async () => {
+test('stop details preserve activity notes without exposing the old duration field', async () => {
   const h = await harness('../components/bookings/TripRouteStep.tsx');
   const draft = { pickup: stop('p'), additionalStops: [{ ...stop('s'), activity: 'Synthetic activity', plannedStopMinutes: 30 }], dropoff: stop('d'), notes: '' };
   const props = { draft, errors: {}, onChange() {}, map: 'Map example' };
   const tree = nodes(h.render(props));
   assert.equal(tree.find(node => node.type === 'details').props.open, undefined);
   assert.ok(tree.some(node => node.props?.value === 'Synthetic activity'));
-  assert.ok(tree.some(node => node.props?.value === 30));
+  assert.equal(tree.some(node => node.props?.value === 30), false);
+  assert.equal(tree.some(node => node.props?.type === 'number' || node.props?.id === 's-minutes'), false);
   assert.equal(tree.find(node => node.type === 'aside').props.className.includes('sticky'), false);
-  assert.equal(nodes(h.render({ ...props, errors: { 's-minutes': 'Invalid duration' } })).find(node => node.type === 'details').props.open, true);
+  assert.equal(nodes(h.render({ ...props, errors: { 's-activity': 'Activity too long' } })).find(node => node.type === 'details').props.open, true);
   assert.ok(tree.some(node => node.props?.label === 'Where is your final destination?'));
 });
 
@@ -138,7 +141,63 @@ test('review uses month names, Philippine time labels and matching endpoint icon
     startDatetime: '2099-12-12T09:00', endDatetime: '2099-12-12T17:00' };
   const tree = nodes(h.render({ draft, vehicleTypes: [], onEdit() {}, useManilaTime: true }));
   assert.ok(tree.some(node => typeof node.props?.children === 'string' && node.props.children.includes('12 December 2099')));
-  assert.ok(tree.some(node => node.props?.children === 'Departure (Philippine time, UTC+8)'));
+  assert.ok(tree.some(node => node.props?.children === 'Departure'));
+  assert.equal(tree.filter(node => node.props?.children === 'All times in Philippine time (UTC+8).').length, 1);
   assert.ok(tree.some(node => node.props?.kind === 'pickup'));
   assert.ok(tree.some(node => node.props?.kind === 'dropoff'));
+});
+
+test('review keeps full addresses and notes available without large edit buttons or a repeated notice', async () => {
+  const h = await harness('../components/bookings/TripReviewStep.tsx');
+  const edits = [];
+  const draft = { pickup: stop('p'), additionalStops: [{ ...stop('s'), activity: 'Lunch', plannedStopMinutes: 30 }], dropoff: stop('d'), notes: 'First line\nSecond line', vehicleTypeId: 'van', passengerCount: 2,
+    startDatetime: '2099-12-12T09:00', endDatetime: '2099-12-12T17:00' };
+  const before = structuredClone(draft);
+  const props = { draft, vehicleTypes: [{ id: 'van', name: 'VAN' }], onEdit: step => edits.push(step), useManilaTime: true };
+  const tree = nodes(h.render(props));
+  assert.ok(tree.some(node => node.props?.children === 'Example hotel'));
+  assert.equal(tree.filter(node => node.type === 'details').length, 3);
+  assert.ok(tree.filter(node => node.type === 'details').every(node => !node.props.open));
+  assert.ok(tree.some(node => node.type === 'p' && node.props.children === location.formattedAddress));
+  assert.ok(tree.some(node => node.props?.children === draft.notes && node.props.className.includes('whitespace-pre-wrap')));
+  assert.equal(tree.some(node => node.props?.children === 'Before You Submit'), false);
+  for (const [label, step] of [['Edit details', 'details'], ['Edit route', 'route']]) {
+    const button = tree.find(node => node.props?.children === label);
+    assert.equal(button.props.variant, 'quiet');
+    assert.notEqual(button.props.size, 'lg');
+    button.props.onClick();
+    assert.equal(edits.at(-1), step);
+    assert.equal(nodes(h.render({ ...props, disabled: true })).find(node => node.props?.children === label).props.disabled, true);
+  }
+  assert.deepEqual(draft, before);
+  assert.ok(tree.some(node => node.props?.children === 'Van'));
+  assert.equal(tree.some(node => Array.isArray(node.props?.children) && node.props.children.includes('Planned stop: ')), false);
+  const departure = tree.find(node => node.type === 'dt' && node.props.children === 'Departure');
+  const dateRow = tree.find(node => node.props?.children?.includes?.(departure));
+  assert.ok(dateRow.props.className.includes('sm:grid-cols-[6rem_minmax(0,1fr)]'));
+  const fixed = nodes(h.render({ ...props, fixedRoute: true }));
+  assert.ok(fixed.some(node => node.props?.children === 'Edit meeting point'));
+  assert.equal(fixed.some(node => node.props?.children === 'Edit route'), false);
+  assert.ok(fixed.some(node => Array.isArray(node.props?.children) && node.props.children.includes('Planned stop: ')));
+});
+
+test('review map omits duplicate metrics and addresses while keeping the larger map accessible', async () => {
+  const h = await harness('../components/bookings/BookingMapPreview.tsx');
+  const pins = [{ ...location, kind: 'pickup', label: 'Pickup', symbol: 'P' }];
+  const props = { pins, route: { totalDistanceKm: '57.46', estimatedDurationMinutes: 93 }, phase: 'ready', quoted: true };
+  const normal = nodes(h.render(props));
+  assert.ok(normal.some(node => node.type === 'dt' && node.props.children === 'Distance'));
+  assert.ok(normal.some(node => node.type === 'details'));
+  const review = nodes(h.render({ ...props, review: true }));
+  assert.equal(review.some(node => node.type === 'dt'), false);
+  assert.equal(review.some(node => node.type === 'details'), false);
+  assert.ok(review.some(node => node.props?.compactControls === true));
+  assert.ok(review.some(node => node.props?.['aria-label'] === 'Map marker legend'));
+  const larger = review.find(node => node.props?.children === 'Larger map');
+  assert.equal(larger.props['aria-haspopup'], 'dialog');
+  larger.props.onClick();
+  const dialog = nodes(h.render({ ...props, review: true })).find(node => typeof node.props?.onClose === 'function');
+  assert.equal(dialog.props.pins, pins);
+  dialog.props.onClose();
+  assert.equal(nodes(h.render({ ...props, review: true })).some(node => typeof node.props?.onClose === 'function'), false);
 });

@@ -13,12 +13,20 @@ const mapUrl = await sourceModule('../lib/bookings/route-map.ts');
 const iconsUrl = await sourceModule('../lib/bookings/route-icons.ts');
 const framingUrl = await sourceModule('../lib/bookings/map-framing.ts');
 const { groupNearbyPins } = await import(framingUrl);
-const { parseRoadGeometry, parseMapRoute, parseQuotedMapRoute, geometryLines, draftMapPins, routeMatches, routeKey, isCebuLocation } = await import(mapUrl);
+const { parseRoadGeometry, parseMapRoute, parseQuotedMapRoute, geometryLines, draftMapPins, routeMatches, routeKey, isCebuLocation, isCebuCoordinate } = await import(mapUrl);
 const { createRoutePreview } = await import(await sourceModule('../lib/bookings/route-preview.ts', { './route-map': mapUrl }));
 const location = (placeId, latitude = 10.3, longitude = 123.9) => ({ placeId, formattedAddress: 'Synthetic ' + placeId, locationName: 'Synthetic ' + placeId, latitude, longitude, serviceArea: 'CEBU_PH' });
 const response = (ids, distance = '12.50') => ({ totalDistanceKm: distance, estimatedDurationMinutes: 30,
   stops: ids.map(id => location(id)), geometry: { type: 'LineString', coordinates: [[123.9, 10.3], [123.95, 10.35]] } });
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
+
+test('saved coordinates remain displayable without becoming verified draft selections', () => {
+  const saved = { latitude: 10.3, longitude: 123.9 };
+  assert.equal(isCebuCoordinate(saved), true);
+  assert.equal(isCebuLocation(saved), false);
+  assert.equal(isCebuCoordinate({ latitude: 14.6, longitude: 121 }), false);
+  assert.equal(isCebuCoordinate({ latitude: NaN, longitude: 123.9 }), false);
+});
 
 test('LineString and MultiLineString geometry preserve longitude/latitude ordering', () => {
   const line = { type: 'LineString', coordinates: [[123.9, 10.3], [123.95, 10.35, 5]] };

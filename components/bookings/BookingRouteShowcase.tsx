@@ -28,7 +28,7 @@ export default function BookingRouteShowcase() {
       <Button type="button" variant="outline" onClick={() => { setDraft(initialDraft()); setShowError(false); }}>Reset example</Button>
       <Button type="button" variant="quiet" aria-pressed={showError} onClick={() => setShowError(value => !value)}>Toggle stop-details error</Button>
     </div>
-    <TripRouteStep draft={draft} errors={showError && draft.additionalStops[0] ? { [`${draft.additionalStops[0].id}-minutes`]: "Enter a whole number of minutes, at least 0." } : {}}
+    <TripRouteStep draft={draft} errors={showError && draft.additionalStops[0] ? { [`${draft.additionalStops[0].id}-activity`]: "Use 255 characters or fewer for the activity." } : {}}
       onChange={setDraft} search={search}
       map={<BookingMapPreview pins={draftMapPins(draft)} route={null} phase="empty" />} />
   </div>;

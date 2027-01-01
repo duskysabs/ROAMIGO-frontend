@@ -1,5 +1,8 @@
 import CancelUnpaidBooking from '@/components/bookings/CancelUnpaidBooking';
 import PaymongoCheckout from "@/components/bookings/PaymongoCheckout";
+import PaymentResultDialog from "@/components/bookings/PaymentResultDialog";
+import RouteMap from "@/components/bookings/RouteMap";
+import TripPricingBreakdown from "@/components/bookings/TripPricingBreakdown";
 import CustomerOfferReview from "@/components/bookings/CustomerOfferReview";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -46,10 +49,13 @@ async function loadBooking(bookingId: string): Promise<BookingLoadResult> {
 
 export default async function BookingDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ bookingId: string }>;
+  searchParams: Promise<{ checkout?: string }>;
 }) {
   const { bookingId } = await params;
+  const { checkout } = await searchParams;
 
   if (!UUID_PATTERN.test(bookingId)) {
     notFound();
@@ -58,7 +64,7 @@ export default async function BookingDetailPage({
   const session = await getSessionState();
 
   if (session.status === "unauthenticated") {
-    redirect(`/auth/login?next=/my-bookings/${bookingId}`);
+    redirect(`/auth/login?next=${encodeURIComponent(`/my-bookings/${bookingId}${checkout === "returned" ? "?checkout=returned" : ""}`)}`);
   }
 
   const result =
@@ -67,7 +73,7 @@ export default async function BookingDetailPage({
       : ({ status: "unavailable" } as const);
 
   if (result.status === "unauthenticated") {
-    redirect(`/auth/login?next=/my-bookings/${bookingId}`);
+    redirect(`/auth/login?next=${encodeURIComponent(`/my-bookings/${bookingId}${checkout === "returned" ? "?checkout=returned" : ""}`)}`);
   }
 
   if (result.status === "not-found") {
@@ -78,6 +84,7 @@ export default async function BookingDetailPage({
     return (
       <main className="flex-1 bg-gradient-to-br from-surface-warm via-background to-background px-4 py-10 sm:px-8 sm:py-12">
         <div className="mx-auto max-w-5xl">
+          {process.env.PAYMONGO_TEST_UI_ENABLED === "true" && checkout === "returned" && <PaymentResultDialog bookingId={bookingId} paymentStates={[]} bookingStatus="Unknown" unavailable />}
           <BookingsUnavailable
             title="We Could Not Load This Booking"
             description="The booking service may be temporarily unavailable. Your booking information has not been changed."
@@ -118,7 +125,8 @@ export default async function BookingDetailPage({
           </div>
           <BookingStatusBadge status={booking.bookingStatus} />
         </header>
-        {process.env.PAYMONGO_TEST_UI_ENABLED === "true" && booking.salesChannel === "ONLINE" && booking.bookingStatus === "AWAITING_PAYMENT" && !booking.paymentStates.some(state => ["PAID", "CONFIRMED", "REFUNDED"].includes(state)) ? <PaymongoCheckout bookingId={booking.id} pending={booking.paymentStates.includes("PENDING")} /> : null}
+        {process.env.PAYMONGO_TEST_UI_ENABLED === "true" && checkout === "returned" && <PaymentResultDialog bookingId={booking.id} paymentStates={booking.paymentStates} bookingStatus={booking.bookingStatus} />}
+        {process.env.PAYMONGO_TEST_UI_ENABLED === "true" && booking.salesChannel === "ONLINE" && booking.bookingStatus === "AWAITING_PAYMENT" && !booking.requiresPaymentReview && !booking.paymentStates.some(state => ["PAID", "CONFIRMED", "REFUNDED"].includes(state)) ? <PaymongoCheckout bookingId={booking.id} pending={booking.paymentStates.includes("PENDING")} amount={booking.finalQuotedPrice} autoOpen={checkout === "ready"} /> : null}
         {booking.requiresPaymentReview && <p role="status" className="mt-4 rounded-xl border border-border p-4">This request was received after its payment cutoff and needs Staff review. Payment is blocked. Contact Planet J about a new eligible schedule.</p>}
         {booking.paymentDueAt && <p className="mt-4 rounded-xl border border-border p-4">Full payment due: <strong>{new Date(booking.paymentDueAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'long', timeStyle: 'short' })}</strong> (Asia/Manila)</p>}
         {booking.bookingStatus === 'AWAITING_PAYMENT' && !booking.paymentStates.some(state=>['PAID','CONFIRMED','REFUNDED'].includes(state)) ? <CancelUnpaidBooking bookingId={booking.id}/> : null}
@@ -146,6 +154,7 @@ export default async function BookingDetailPage({
 
             <section className="rounded-2xl border border-border bg-background p-6 sm:p-7">
               <h2 className="text-xl font-bold tracking-tight">Route</h2>
+              <RouteMap stops={booking.stops} />
               {booking.stops.length ? (
                 <ol className="relative mt-6 space-y-6">
                   <span
@@ -203,6 +212,7 @@ export default async function BookingDetailPage({
               <p className="mt-2 text-xs leading-5 text-muted-foreground">
                 Payment and final confirmation are shown separately below.
               </p>
+              {booking.pricingBreakdown && <TripPricingBreakdown breakdown={booking.pricingBreakdown} />}
 
               <dl className="mt-6 divide-y divide-border text-sm">
                 <div className="flex justify-between gap-4 py-3 first:pt-0">
@@ -240,7 +250,7 @@ export default async function BookingDetailPage({
                   <div className="flex justify-between gap-4">
                     <dt className="text-muted-foreground">Status</dt>
                     <dd className="font-semibold">
-                      {humanizeBookingValue(latestPaymentState)}
+                      <BookingStatusBadge status={latestPaymentState} />
                     </dd>
                   </div>
                 </dl>

@@ -4,9 +4,11 @@ import OperationsUIShowcase from "@/components/operations/OperationsUIShowcase";
 import LocationFieldShowcase from "@/components/bookings/LocationFieldShowcase";
 import BookingAdvanceNoticeShowcase from "@/components/bookings/BookingAdvanceNoticeShowcase";
 import BookingCalendarShowcase from "@/components/bookings/BookingCalendarShowcase";
+import BookingFlowShowcase from "@/components/bookings/BookingFlowShowcase";
+import BookingReviewShowcase from "@/components/bookings/BookingReviewShowcase";
+import BookingVehicleShowcase from "@/components/bookings/BookingVehicleShowcase";
 import BookingMapShowcase from "@/components/bookings/BookingMapShowcase";
 import BookingRouteShowcase from "@/components/bookings/BookingRouteShowcase";
-import BookingVehicleShowcase from "@/components/bookings/BookingVehicleShowcase";
 import {
   Alert,
   Button,
@@ -144,6 +146,12 @@ export default function ComponentShowcasePage() {
           </div>
         </ShowcaseSection>
 
+        <ShowcaseSection title="Booking flow" description="Radial time selection, customer status colors, live quotation states and a confirmation dialog.">
+          <BookingFlowShowcase />
+        </ShowcaseSection>
+        <ShowcaseSection title="Trip review" description="A compact schedule, ordered place names, expandable full addresses and a single quotation panel beside the route map.">
+          <BookingReviewShowcase />
+        </ShowcaseSection>
         <ShowcaseSection title="Booking notice" description="Customer-friendly advance notice, a readable earliest departure date, and recoverable loading and unavailable states.">
           <BookingAdvanceNoticeShowcase />
         </ShowcaseSection>

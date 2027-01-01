@@ -1,5 +1,10 @@
 # Live payment review and assignment
 
+Current recovery and online-support behavior is documented in
+[ACCOUNTING_RECOVERY.md](ACCOUNTING_RECOVERY.md), and consolidated live record
+views in [OPERATIONS_RECORDS.md](OPERATIONS_RECORDS.md). Those supersede the
+historical UUID-entry, preview-screen and keep-the-page-open limits below.
+
 ## Current screens
 
 - /accounting/payments records manual receipts and lists pending receipt reviews.

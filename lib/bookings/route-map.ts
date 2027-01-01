@@ -13,9 +13,13 @@ export function validCoordinates(latitude: unknown, longitude: unknown): boolean
   return finite(latitude) && finite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
 }
 
-export function isCebuLocation(location: { latitude: number; longitude: number; serviceArea?: unknown }): boolean {
-  return location.serviceArea === "CEBU_PH" && validCoordinates(location.latitude, location.longitude) &&
+export function isCebuCoordinate(location: { latitude: number; longitude: number }): boolean {
+  return validCoordinates(location.latitude, location.longitude) &&
     location.latitude >= 9.35 && location.latitude <= 11.6 && location.longitude >= 123.25 && location.longitude <= 124.65;
+}
+
+export function isCebuLocation(location: { latitude: number; longitude: number; serviceArea?: unknown }): boolean {
+  return location.serviceArea === "CEBU_PH" && isCebuCoordinate(location);
 }
 
 export function parseRoadGeometry(value: unknown): RoadGeometry | null {

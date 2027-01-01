@@ -5,6 +5,7 @@ export type { ButtonProps, ButtonSize, ButtonVariant } from "./button";
 export { default as Card } from "./card";
 export type { CardProps } from "./card";
 export { default as EmptyState } from "./empty-state";
+export { default as Dialog } from "./dialog";
 export type { EmptyStateProps } from "./empty-state";
 export { default as FormField } from "./form-field";
 export type { FormFieldProps } from "./form-field";

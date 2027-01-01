@@ -1,5 +1,5 @@
 'use client';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import Button from '@/components/ui/button';
 import { parseReviewClaim, type ReviewClaim, type ReviewClaimOperation } from '@/lib/staff/review-claims';
 import { formatDateTime } from '@/lib/staff/booking-reviews';
@@ -7,9 +7,14 @@ import { Modal, Panel } from './StaffUI';
 
 export default function ReviewClaimPanel({ bookingId, claim, actorUserId, isAdmin, busy, onBusyChange, onReload }: { bookingId: string; claim: ReviewClaim; actorUserId: string; isAdmin: boolean; busy: boolean; onBusyChange: (value: boolean) => void; onReload: () => void }) {
   const [operation, setOperation] = useState<'release' | 'takeover' | null>(null);
+  const formId = useId();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [needsReload, setNeedsReload] = useState(false);
+  const reloadId = formId + '-reload';
+  useEffect(() => {
+    if (!operation && needsReload) document.getElementById(reloadId)?.focus();
+  }, [operation, needsReload, reloadId]);
   const owned = claim.claimedByUserId === actorUserId;
   async function submit(action: ReviewClaimOperation, reason?: string) {
     if (busy || saving || needsReload) return;
@@ -36,7 +41,7 @@ export default function ReviewClaimPanel({ bookingId, claim, actorUserId, isAdmi
       <p className='staff-footnote'>A claim coordinates Staff work. It does not reserve a vehicle or Driver. The Customer can still respond to an offer.</p>
       {error ? <p className='staff-error' role='alert'>{error}</p> : null}
       <div className='staff-action-row'>
-        {needsReload ? <Button className='staff-button' onClick={onReload}>Reload review</Button> : <>
+        {needsReload ? <Button id={reloadId} className='staff-button' onClick={onReload}>Reload review</Button> : <>
           {!claim.claimedByUserId ? <Button className='staff-button' disabled={busy || saving} onClick={() => void submit('claim')}>{saving ? 'Claiming...' : 'Handle review'}</Button> : null}
           {claim.claimedByUserId && (owned || isAdmin) ? <Button variant='outline' className='staff-button' disabled={busy || saving} onClick={() => setOperation('release')}>Release review</Button> : null}
           {claim.claimedByUserId && !owned && isAdmin ? <Button className='staff-button' disabled={busy || saving} onClick={() => setOperation('takeover')}>Take over review</Button> : null}
@@ -44,12 +49,11 @@ export default function ReviewClaimPanel({ bookingId, claim, actorUserId, isAdmi
         </>}
       </div>
     </div></Panel>
-    {operation ? <Modal title={operation === 'takeover' ? 'Take over review' : 'Release review'} onClose={() => { if (!saving) setOperation(null); }}>
-      <form className='staff-form-pad' onSubmit={confirm}>
+    {operation ? <Modal title={operation === 'takeover' ? 'Take over review' : 'Release review'} busy={saving} onClose={() => setOperation(null)} footer={<><Button type='submit' form={formId} disabled={saving || needsReload}>{saving ? 'Saving...' : operation === 'takeover' ? 'Take over review' : 'Release review'}</Button><Button type='button' variant='outline' disabled={saving} onClick={() => setOperation(null)}>Back</Button></>}>
+      <form id={formId} className='staff-form-pad operations-form-stack' onSubmit={confirm}>
         <p>{operation === 'takeover' ? 'Explain why you are taking over this review from its current handler.' : 'Explain the handover so another operator can continue this review.'}</p>
         <label>Reason<textarea name='reason' required maxLength={2000} rows={4} /></label>
         {error ? <p className='staff-error' role='alert'>{error}</p> : null}
-        <div className='staff-modal-actions'><Button type='button' variant='outline' className='staff-button' disabled={saving} onClick={() => setOperation(null)}>Back</Button><Button type='submit' className='staff-button' disabled={saving || needsReload}>{saving ? 'Saving...' : 'Confirm'}</Button></div>
       </form>
     </Modal> : null}
   </>;

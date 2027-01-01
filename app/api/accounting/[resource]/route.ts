@@ -5,11 +5,12 @@ import { isStaffRole } from "@/lib/auth/roles";
 import { commandPath, isRecord, uuidPattern } from "@/lib/accounting/live";
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
-async function credentials() {
+async function credentials(expectedActor?: string | null) {
   const session = await getSessionState();
   if (session.status === "unavailable") throw new BackendRequestError("Access could not be verified.", 503, null);
   if (session.status !== "authenticated") throw new BackendRequestError("Please log in again.", 401, null);
   if (!isStaffRole(session.user.role)) throw new BackendRequestError("Staff access is required.", 403, null);
+  if (expectedActor && expectedActor !== session.user.id) throw new BackendRequestError('Your signed-in account changed. Reload before starting a payment action.', 409, null);
   const token = await getAccessToken();
   if (!token) throw new BackendRequestError("Please log in again.", 401, null);
   return { Authorization: "Bearer " + token, "Content-Type": "application/json" };
@@ -39,7 +40,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ reso
 export async function POST(request: Request, { params }: { params: Promise<{ resource: string }> }) {
   try {
     if (request.headers.get("origin") !== new URL(process.env.APP_ORIGIN || request.url).origin) return json({ message: "The request origin is not allowed." }, 403);
-    const headers = await credentials();
+    const headers = await credentials(request.headers.get('X-Recovery-Actor'));
     const { resource } = await params;
     let body: unknown;
     try { body = await request.json(); } catch { return json({ message: "Invalid request body." }, 400); }

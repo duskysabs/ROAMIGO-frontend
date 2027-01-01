@@ -6,6 +6,7 @@ import BookingAdvanceNoticeShowcase from "@/components/bookings/BookingAdvanceNo
 import BookingCalendarShowcase from "@/components/bookings/BookingCalendarShowcase";
 import BookingMapShowcase from "@/components/bookings/BookingMapShowcase";
 import BookingRouteShowcase from "@/components/bookings/BookingRouteShowcase";
+import BookingVehicleShowcase from "@/components/bookings/BookingVehicleShowcase";
 import {
   Alert,
   Button,
@@ -117,7 +118,7 @@ export default function ComponentShowcasePage() {
           </Card>
         </ShowcaseSection>
 
-        <ShowcaseSection title="Operations states" description="Shared Staff and Accounting metrics distinguish loading, unavailable data and actual zero counts. Status colors remain consistent across both groups."><OperationsUIShowcase /></ShowcaseSection>
+        <ShowcaseSection title="Operations states" description="Shared Staff and Accounting metrics distinguish loading, unavailable data and actual zero counts. Explore the shared skeleton layouts for dashboards, records, forms, policies and drawers."><OperationsUIShowcase /></ShowcaseSection>
 
         <ShowcaseSection title="Booking location search" description="The shared booking field supports selection, keyboard navigation, loading, empty results, and recoverable errors.">
           <Card className="max-w-xl"><LocationFieldShowcase /></Card>
@@ -145,6 +146,9 @@ export default function ComponentShowcasePage() {
 
         <ShowcaseSection title="Booking notice" description="Customer-friendly advance notice, a readable earliest departure date, and recoverable loading and unavailable states.">
           <BookingAdvanceNoticeShowcase />
+        </ShowcaseSection>
+        <ShowcaseSection title="Booking vehicles" description="Category-specific icons, real-catalog rendering, native radio selection and passenger-capacity feedback.">
+          <Card><BookingVehicleShowcase /></Card>
         </ShowcaseSection>
         <ShowcaseSection title="Booking calendars" description="Departure and return dates, minimum-date shortcuts, keyboard navigation and a birth-date picker with month and year selection.">
           <BookingCalendarShowcase />

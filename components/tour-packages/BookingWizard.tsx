@@ -4,6 +4,7 @@ import type { OperatorBookingContext } from "@/lib/staff/face-to-face";
 import Image from "next/image";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import PassengerCounter from "@/components/bookings/PassengerCounter";
+import VehicleCategorySelector from "@/components/bookings/VehicleCategorySelector";
 import TripDatePicker from "@/components/bookings/TripDatePicker";
 import TripTimePicker from "@/components/bookings/TripTimePicker";
 import BookingStepper from "@/components/tour-packages/BookingStepper";
@@ -387,37 +388,9 @@ export default function BookingWizard({
               </FormField>
             </div>
             <div className="mt-5">
-              <label htmlFor="vehicleTypeId" className="text-sm font-semibold text-foreground">
-                Vehicle preference
-              </label>
-              <div className="mt-2">
-                <select
-                  id="vehicleTypeId"
-                  aria-invalid={Boolean(errors.vehicleTypeId) || undefined}
-                  aria-describedby={errors.vehicleTypeId ? "vehicleTypeId-error" : "vehicleTypeId-hint"}
-                  value={draft.vehicleTypeId}
-                  onChange={(event) => setDraft({ ...draft, vehicleTypeId: event.target.value })}
-                  className={`min-h-12 w-full rounded-xl border bg-background px-4 py-3 text-sm text-foreground outline-none focus:ring-2 ${
-                    errors.vehicleTypeId
-                      ? "border-danger focus:border-danger focus:ring-danger/20"
-                      : "border-border focus:border-primary focus:ring-primary/20"
-                  }`}
-                >
-                  <option value="">Choose a vehicle type</option>
-                  {vehicleTypes.map((vehicleType) => (
-                    <option key={vehicleType.id} value={vehicleType.id}>
-                      {vehicleType.name} (up to {vehicleType.maximumPassengerCapacity})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {errors.vehicleTypeId ? (
-                <p id="vehicleTypeId-error" className="mt-2 text-sm text-danger">{errors.vehicleTypeId}</p>
-              ) : (
-                <p id="vehicleTypeId-hint" className="mt-2 text-sm text-muted-foreground">
-                  This is a preference. Final assignment depends on availability and route suitability.
-                </p>
-              )}
+              <VehicleCategorySelector id="package-vehicle" vehicleTypes={vehicleTypes} value={draft.vehicleTypeId}
+                passengerCount={draft.passengerCount} error={errors.vehicleTypeId}
+                onChange={vehicleTypeId => setDraft({ ...draft, vehicleTypeId })} />
             </div>
             <div className="mt-5">
               <FormField htmlFor="specialRequests" label="Special requests" optional error={errors.specialRequests}>

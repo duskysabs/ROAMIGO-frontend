@@ -26,6 +26,18 @@ async function harness() {
 }
 function nodes(tree){return !tree||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flatMap(nodes):[tree,...nodes(tree.props?.children)];}
 function button(tree,label){return nodes(tree).find(node=>node.props?.children===label);}
+
+test('Tour Package category selection uses the same passenger-aware cards and preserves other preferences', async () => {
+  const { state, render } = await harness();
+  state.values[2] = 'customize';
+  const before = { ...state.values[3] };
+  const selector = nodes(render()).find(node => node.props?.id === 'package-vehicle');
+  assert.equal(selector.props.passengerCount, before.passengerCount);
+  assert.equal(selector.props.value, before.vehicleTypeId);
+  assert.deepEqual(selector.props.vehicleTypes.map(type => type.id), ['van']);
+  selector.props.onChange('van');
+  assert.deepEqual(state.values[3], { ...before, vehicleTypeId: 'van' });
+});
 test('Customer server errors lock editing and retries preserve the original command',async()=>{
   const original=globalThis.fetch;const calls=[];globalThis.fetch=async(_url,init)=>{calls.push(JSON.parse(init.body));return Response.json({message:'uncertain'},{status:503})};
   try{const {render,state}=await harness();await button(render(),'Submit Booking Request').props.onClick();assert.equal(state.values[0],true);assert.equal(button(render(),'Edit Preferences').props.disabled,true);assert.ok(button(render(),'Retry same submission'));await button(render(),'Retry same submission').props.onClick();assert.deepEqual(calls[0],calls[1]);globalThis.fetch=async()=>Response.json({id:'booking-one',bookingStatus:'AWAITING_PAYMENT'},{status:201});await button(render(),'Retry same submission').props.onClick();assert.equal(state.values[2],'submitted');}finally{globalThis.fetch=original;}

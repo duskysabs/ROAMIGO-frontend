@@ -1,9 +1,51 @@
 "use client";
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Alert, Button, Input } from '@/components/ui';
-import { Modal, PageHeading, Panel } from '@/components/staff/StaffUI';
-import { parsePolicies, policyTime, validPolicyValues, type PaymentPolicy } from '@/lib/admin/payment-policy';
-type Change = { daysBefore: number; cutoffMinute: number | null; lateBookingMode: string; graceMinutes: number; expectedActiveId: string | null };
+import WorkspaceSkeleton from "@/components/staff/WorkspaceSkeleton";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { Alert, Button, FormField, Input } from '@/components/ui';
+import { Badge, Modal, PageHeading, Panel } from '@/components/staff/StaffUI';
+import { parsePolicies, paymentDeadlineSummary, paymentLateSummary, paymentPolicyChange, paymentPolicyDraft, type PaymentPolicy, type PaymentPolicyChange, type PaymentPolicyDraft } from '@/lib/admin/payment-policy';
+
+function PolicySelect({ invalid, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }) {
+  return <select {...props} aria-invalid={invalid || undefined} />;
+}
+function PolicyEditor({ active, activeSummary, disabled, onReview, onCancel }: { active?: PaymentPolicy; activeSummary: ReactNode; disabled: boolean; onReview: (change: PaymentPolicyChange) => void; onCancel: () => void }) {
+  const initial = paymentPolicyDraft(active);
+  const [draft, setDraft] = useState<PaymentPolicyDraft>(() => initial);
+  const [validation, setValidation] = useState('');
+  const change = paymentPolicyChange(draft, active?.id ?? null);
+  const dirty = Object.entries(initial).some(([key, value]) => draft[key as keyof PaymentPolicyDraft] !== value);
+  function update<K extends keyof PaymentPolicyDraft>(key: K, value: PaymentPolicyDraft[K]) {
+    setDraft(current => ({ ...current, [key]: value }));
+    setValidation('');
+  }
+  function prepare(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!change) { setValidation('Complete the deadline and after-cutoff settings. Departure-relative deadlines require at least one day before departure.'); return; }
+    onReview(change);
+  }
+  return <div className="payment-policy-layout"><Panel title="Configure a New Policy" subtitle="Review your changes before activating them."><form onSubmit={prepare} className="payment-policy-editor">
+    <fieldset disabled={disabled}>
+      <div className="payment-policy-field-group"><h3>Payment Deadline</h3><p>Choose how far ahead of each trip full payment is due.</p>
+        <div className="payment-policy-fields">
+          <FormField htmlFor="policy-days" label="Calendar Days Before Departure" hint={draft.timing === 'DEPARTURE' ? 'Use 1 to 30 days for a departure-relative deadline.' : 'Use 0 for the departure day, or up to 30 days earlier.'}><Input name="days" type="number" min={draft.timing === 'DEPARTURE' ? 1 : 0} max={30} step="1" value={draft.daysBefore} onChange={event => update('daysBefore', event.target.value)} required /></FormField>
+          <FormField htmlFor="policy-timing" label="Deadline Time"><PolicySelect name="timing" value={draft.timing} onChange={event => update('timing', event.target.value as PaymentPolicyDraft['timing'])}><option value="DEPARTURE">Same Time as the Trip Departure</option><option value="FIXED">A Fixed Time of Day</option></PolicySelect></FormField>
+          {draft.timing === 'FIXED' && <FormField htmlFor="policy-cutoff" label="Cutoff Time" hint="Philippine time (UTC+8)."><Input name="cutoff" type="time" value={draft.cutoff} onChange={event => update('cutoff', event.target.value)} required /></FormField>}
+        </div>
+      </div>
+      <div className="payment-policy-field-group"><h3>After-Cutoff Handling</h3><p>Decide what happens when a request arrives after its payment deadline.</p>
+        <div className="payment-policy-fields">
+          <FormField htmlFor="policy-late-mode" label="Requests Received After the Cutoff"><PolicySelect name="lateMode" value={draft.lateBookingMode} onChange={event => update('lateBookingMode', event.target.value as PaymentPolicyDraft['lateBookingMode'])}><option value="REVIEW">Send to Staff Review and Block Payment</option><option value="REJECT">Reject the Booking Request</option><option value="GRACE">Allow a Payment Grace Period</option></PolicySelect></FormField>
+          {draft.lateBookingMode === 'GRACE' && <FormField htmlFor="policy-grace" label="Grace Period (Minutes)" hint="Use 1 to 10,080 minutes. The period must end before departure."><Input name="grace" type="number" min={1} max={10080} step="1" value={draft.graceMinutes} onChange={event => update('graceMinutes', event.target.value)} required /></FormField>}
+        </div>
+      </div>
+      {validation && <Alert variant="danger">{validation}</Alert>}
+      <div className="payment-policy-actions"><Button type="submit">Review Changes</Button><Button type="button" variant="outline" disabled={!dirty} onClick={() => { setDraft(initial); setValidation(''); onCancel(); }}>Cancel</Button></div>
+    </fieldset>
+  </form></Panel><aside className="payment-policy-sidebar" aria-label="Policy summary and preview">{activeSummary}
+    <section className="payment-policy-preview" aria-labelledby="policy-preview-heading"><h3 id="policy-preview-heading">Policy Preview</h3><div role="status" aria-live="polite" aria-atomic="true">{change ? <><p className="payment-policy-deadline">{paymentDeadlineSummary(change)}</p><p>{paymentLateSummary(change)}</p></> : <p>Complete the settings above to preview the proposed policy.</p>}</div><p className="payment-policy-preview-note">Applies to new bookings only. Existing payment deadlines stay unchanged.</p></section>
+  </aside></div>;
+}
+const activatedAt = (value: string) => new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 export default function PaymentPolicyWorkspace() {
   const [rows,setRows] = useState<PaymentPolicy[]>([]);
   const [loading,setLoading] = useState(true);
@@ -11,56 +53,47 @@ export default function PaymentPolicyWorkspace() {
   const [locked,setLocked] = useState(false);
   const [error,setError] = useState('');
   const [message,setMessage] = useState('');
-  const [review,setReview] = useState<Change | null>(null);
+  const [review,setReview] = useState<PaymentPolicyChange | null>(null);
   const active = rows.find(row => row.isActive);
+  const history = rows.filter(row => !row.isActive);
   const refresh = useCallback(async () => {
     setLoading(true); setError('');
     try {
       const response = await fetch('/api/admin/payment-policy', { cache: 'no-store', signal: AbortSignal.timeout(20000) });
       const parsed = parsePolicies(await response.json());
-      if (!response.ok || !parsed) throw new Error('Payment policies could not be verified. Refresh to try again.');
+      if (!response.ok || !parsed) throw new Error('Payment policies could not be verified. Try loading them again.');
       setRows(parsed); setLocked(false);
     } catch (failure) { setLocked(true); setError(failure instanceof Error ? failure.message : 'Unable to load payment policies.'); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void refresh(); }, [refresh]);
-  function prepare(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const time = String(form.get('cutoff')).split(':').map(Number);
-    const mode = String(form.get('lateMode'));
-    const values = { daysBefore: Number(form.get('days')), cutoffMinute: form.get('timing') === 'DEPARTURE' ? null : time[0] * 60 + time[1], lateBookingMode: mode, graceMinutes: mode === 'GRACE' ? Number(form.get('grace')) : 0, expectedActiveId: active?.id ?? null };
-    if (!validPolicyValues(values)) { setError('Enter a cutoff time and valid policy settings.'); return; }
-    setError(''); setReview(values);
-  }
+  useEffect(() => {
+    const timer = setTimeout(() => { void refresh(); }, 0);
+    return () => clearTimeout(timer);
+  }, [refresh]);
   async function activate() {
     if (!review || busy || locked) return;
     setBusy(true); setError(''); setMessage('');
     try {
       const response = await fetch('/api/admin/payment-policy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ operation: 'activate', values: review, confirmed: true }), signal: AbortSignal.timeout(25000) });
-      if (!response.ok) throw new Error('Activation could not be confirmed. Refresh and review the current policy before retrying.');
+      if (!response.ok) throw new Error('Activation could not be confirmed. Reload and review the current policy before retrying.');
       const result = parsePolicies([await response.json()]);
-      if (!result || !result[0]?.isActive) throw new Error('Activation result could not be verified. Refresh before retrying.');
+      if (!result || !result[0]?.isActive) throw new Error('Activation result could not be verified. Reload before retrying.');
       setReview(null); setMessage('Payment policy activated for new bookings. Existing deadlines are unchanged.'); await refresh();
-    } catch (failure) { setLocked(true); setReview(null); setError(failure instanceof Error ? failure.message : 'Refresh before retrying activation.'); }
+    } catch (failure) { setLocked(true); setReview(null); setError(failure instanceof Error ? failure.message : 'Reload before retrying activation.'); }
     finally { setBusy(false); }
   }
-  function table(items: PaymentPolicy[]) {
-    return <div className="staff-table-wrap"><table className="staff-table"><thead><tr><th>Payment cutoff</th><th>After-cutoff bookings</th><th>Activated (Asia/Manila)</th></tr></thead><tbody>{items.map(row => <tr key={row.id}><td>{row.daysBefore} calendar days before departure, {row.cutoffMinute === null ? 'same time as departure' : policyTime(row.cutoffMinute)}</td><td>{row.lateBookingMode === 'REVIEW' ? 'Staff review, payment blocked' : row.lateBookingMode === 'REJECT' ? 'Reject' : row.graceMinutes + ' minute payment grace period'}</td><td>{new Date(row.createdAt).toLocaleString('en-PH',{ timeZone:'Asia/Manila' })}</td></tr>)}</tbody></table>{!items.length && <p className="p-5 text-sm text-muted-foreground">No policy records.</p>}</div>;
-  }
-  return <><PageHeading title="Payment Policy" description="Configure when new bookings must be fully paid. All cutoffs use Asia/Manila." action={<Button variant="outline" disabled={busy || loading} onClick={refresh}>Refresh</Button>} />
-    <Alert>Automatic cancellation and reminder scheduling are disabled in this release. Policy activation does not change existing bookings.</Alert>
-    {error && <p role="alert" className="text-red-700">{error}</p>}{message && <p role="status">{message}</p>}
-    <Panel title="Active policy">{loading ? <p role="status" className="p-5">Loading payment policies...</p> : active ? table([active]) : <p className="p-5">No active policy. New bookings have no configured payment deadline.</p>}</Panel>
-    <Panel title="Configure a new policy"><form key={active?.id ?? 'initial'} onSubmit={prepare} className="staff-form-pad space-y-4"><fieldset disabled={loading || busy || locked} className="grid gap-4 sm:grid-cols-2">
-      <label>Calendar days before departure<Input name="days" type="number" min={0} max={30} step="1" defaultValue={active?.daysBefore ?? 3} required /></label>
-      <label>Deadline time<select name="timing" defaultValue={active && active.cutoffMinute !== null ? "FIXED" : "DEPARTURE"} className="w-full rounded-xl border p-3"><option value="DEPARTURE">Same time as each trip departure</option><option value="FIXED">Fixed Manila cutoff time</option></select></label>
-      <label>Fixed cutoff time (only for fixed timing)<Input name="cutoff" type="time" defaultValue={active?.cutoffMinute != null ? policyTime(active.cutoffMinute) : ''} /></label>
-      <label>Bookings received after the cutoff<select name="lateMode" defaultValue={active?.lateBookingMode ?? 'REVIEW'} className="w-full rounded-xl border p-3"><option value="REVIEW">Send to Staff review, block payment</option><option value="REJECT">Reject the booking</option><option value="GRACE">Allow a payment grace period</option></select></label>
-      <label>Grace period, minutes (used only when allowed)<Input name="grace" type="number" min={1} max={10080} step="1" defaultValue={active?.graceMinutes || ''} /><small>The grace period must finish before departure.</small></label>
-      <Button type="submit">Review activation</Button>
-    </fieldset></form></Panel>
-    <Panel title="Configuration history" subtitle="Most recent policies, up to 100 records including the active policy.">{!loading && table(rows.filter(row => !row.isActive))}</Panel>
-    {review && <Modal title="Activate payment policy?" onClose={() => { if (!busy) setReview(null); }}><div className="space-y-4"><p>Full payment is due {review.daysBefore} calendar days before departure {review.cutoffMinute === null ? 'at the same time as departure' : 'at ' + policyTime(review.cutoffMinute)} Asia/Manila.</p><p>{review.lateBookingMode === 'REVIEW' ? 'After-cutoff requests go to Staff review. Payment and allocation remain blocked. Staff can discuss a new eligible schedule or decline the request; this does not grant a payment extension.' : review.lateBookingMode === 'REJECT' ? 'Bookings received after that cutoff will be rejected.' : 'Bookings received after that cutoff get ' + review.graceMinutes + ' minutes to pay, ending before departure.'}</p><p>This replaces the active policy for new bookings only. Existing booking deadlines stay unchanged. Automatic cancellation remains disabled.</p><div className="flex gap-3"><Button variant="outline" disabled={busy} onClick={() => setReview(null)}>Back</Button><Button disabled={busy} onClick={activate}>{busy ? 'Activating...' : 'Confirm activation'}</Button></div></div></Modal>}
-  </>;
+  if (loading) return <div className="payment-policy-workspace"><PageHeading title="Payment Policy" description="Set when new bookings must be fully paid. All deadlines use Philippine time (UTC+8)." /><WorkspaceSkeleton variant="policy" fieldCount={4} label="Loading policy settings" /></div>;
+  return <div className="payment-policy-workspace">
+    <PageHeading title="Payment Policy" description="Set when new bookings must be fully paid. All deadlines use Philippine time (UTC+8)." />
+    <p className="payment-policy-notice">Changes apply to new bookings only. Staff must handle overdue bookings manually; automatic cancellation and reminder scheduling are disabled.</p>
+    {error && <Alert variant="danger"><p>{error}</p><Button className="mt-3" variant="outline" size="sm" disabled={busy || loading} onClick={refresh}>{loading ? 'Loading...' : 'Reload Current Policy'}</Button></Alert>}
+    {message && <Alert variant="success">{message}</Alert>}
+    <PolicyEditor key={active?.id ?? 'initial'} active={active} activeSummary={<Panel title="Active Payment Policy" action={!loading && !locked && active ? <Badge status="Active" /> : undefined}>
+      <div className="payment-policy-active">{locked ? <p>The current policy could not be verified. Reload it before making changes.</p> : active ? <><p className="payment-policy-deadline">{paymentDeadlineSummary(active)}</p><p>{paymentLateSummary(active)}</p><p className="payment-policy-activation-date">Activated {activatedAt(active.createdAt)} (Philippine time).</p></> : <p>No active policy. New bookings have no configured payment deadline.</p>}</div>
+    </Panel>} disabled={loading || busy || locked} onReview={change => { setError(''); setMessage(''); setReview(change); }} onCancel={() => { setError(''); setMessage(''); }} />
+    <details className="payment-policy-history"><summary><span>Policy History</span><span>{loading ? 'Loading...' : locked ? 'Unavailable' : `${history.length} previous ${history.length === 1 ? 'configuration' : 'configurations'}`}</span></summary>
+      <div className="payment-policy-history-body">{locked ? <p>Reload the current policy to view verified history.</p> : history.length === 0 ? <p>No previous configurations.</p> : <><p>Most recent policies, from up to 100 records including the active policy. Times use Philippine time.</p><div className="staff-table-wrap" role="region" aria-label="Previous payment policies" tabIndex={0}><table className="staff-table"><caption className="sr-only">Previous payment policy configurations</caption><thead><tr><th scope="col">Payment Deadline</th><th scope="col">After-Cutoff Handling</th><th scope="col">Activated</th></tr></thead><tbody>{history.map(row => <tr key={row.id}><td>{paymentDeadlineSummary(row)}</td><td>{paymentLateSummary(row)}</td><td>{activatedAt(row.createdAt)}</td></tr>)}</tbody></table></div></>}</div>
+    </details>
+    {review && <Modal title="Review Payment Policy" dismissible={!busy} onClose={() => setReview(null)}><div className="space-y-4"><p className="font-semibold">{paymentDeadlineSummary(review)}</p><p>{paymentLateSummary(review)}</p>{review.lateBookingMode === 'REVIEW' && <p>Staff can discuss a new eligible schedule or decline the request. Review does not grant a payment extension.</p>}<p>This replaces the active policy for new bookings only. Existing payment deadlines stay unchanged. Automatic cancellation and reminder scheduling remain disabled.</p><div className="flex flex-wrap gap-3"><Button variant="outline" disabled={busy} onClick={() => setReview(null)}>Back to Editing</Button><Button disabled={busy} onClick={activate}>{busy ? 'Activating...' : 'Confirm Activation'}</Button></div></div></Modal>}
+  </div>;
 }

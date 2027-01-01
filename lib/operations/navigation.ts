@@ -11,6 +11,7 @@ const administrationGroup: OperationsGroup = {
     { href: "/admin/booking-policy", label: "Booking Notice Policy", icon: "calendar" },
     { href: "/admin/staff", label: "Staff", icon: "customers" },
     { href: "/admin/vehicles", label: "Vehicles", icon: "fleet" },
+    { href: "/admin/vehicle-types", label: "Vehicle Categories", icon: "fleet" },
     { href: "/admin/drivers", label: "Drivers", icon: "customers" },
     { href: "/admin/packages", label: "Tour Packages", icon: "bookings" },
     { href: "/admin/pricing", label: "Pricing", icon: "reports" },

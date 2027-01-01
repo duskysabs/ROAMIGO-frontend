@@ -1,8 +1,9 @@
 "use client";
+import WorkspaceSkeleton from "@/components/staff/WorkspaceSkeleton";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Alert, Button, Input } from "@/components/ui";
-import { PageHeading, Panel } from "@/components/staff/StaffUI";
+import { Alert, Button, FormField, Input } from "@/components/ui";
+import { Badge, PageHeading, Panel } from "@/components/staff/StaffUI";
 import { parseAdvancePolicy, type BookingAdvancePolicy } from "@/lib/bookings/advance-policy";
 
 export default function BookingPolicyWorkspace() {
@@ -32,6 +33,7 @@ export default function BookingPolicyWorkspace() {
   }, [load]);
   useEffect(() => { void load(); }, [load]);
 
+  const dirty = policy !== null && days !== String(policy.minimumAdvanceDays);
   const validDays = /^\d+$/.test(days) && Number.isInteger(Number(days)) && Number(days) >= 1 && Number(days) <= 3650;
   let preview = "";
   if (policy && validDays) {
@@ -69,21 +71,32 @@ export default function BookingPolicyWorkspace() {
     } finally { saving.current = false; setBusy(false); }
   }
 
-  return <>
-    <PageHeading title="Booking Notice Policy" description="Set advance notice for customer online Custom Trip and Tour Package bookings. All dates use Asia/Manila." action={<Button variant="outline" disabled={loading || busy} onClick={() => { setMessage(""); void refresh(); }}>Reload policy</Button>} />
-    {error && <Alert variant="danger">{error}</Alert>}
+  const readableDate = (value: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Manila" }).format(new Date(value + "T00:00:00+08:00"));
+  const updatedAt = policy ? new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }).format(new Date(policy.updatedAt)) : "";
+  const notice = (value: number) => `Customers must book at least ${value} calendar ${value === 1 ? "day" : "days"} before departure.`;
+  if (loading) return <div className="payment-policy-workspace"><PageHeading title="Booking Notice Policy" description="Set how far in advance customers must book online. Dates use Philippine time (UTC+8)." /><WorkspaceSkeleton variant="policy" fieldCount={1} label="Loading policy settings" /></div>;
+  return <div className="payment-policy-workspace booking-notice-workspace">
+    <PageHeading title="Booking Notice Policy" description="Set how far in advance customers must book online. Dates use Philippine time (UTC+8)." />
+    <p className="payment-policy-notice">Changes apply to new quotes and unsubmitted online requests. Existing bookings, staff-created bookings and payment deadlines stay unchanged.</p>
+    {error && <Alert variant={locked ? "danger" : "warning"}><p>{error}</p>{locked && <Button className="mt-3" variant="outline" size="sm" disabled={loading || busy} onClick={() => { setMessage(""); void refresh(); }}>{loading ? "Loading..." : "Retry"}</Button>}</Alert>}
     {message && <Alert variant="success">{message}</Alert>}
-    <Panel title="Minimum Advance Booking Days">
-      <form onSubmit={save} noValidate className="staff-form-pad space-y-4">
-        {loading && <p role="status">Loading booking notice settings...</p>}
-        {policy && <p className="text-sm text-muted-foreground">Current setting: {policy.minimumAdvanceDays} calendar days. Earliest departure: {policy.earliestDepartureDate}. Version {policy.version}, updated {new Date(policy.updatedAt).toLocaleString("en-PH", { timeZone: "Asia/Manila" })} (Asia/Manila).</p>}
-        <label htmlFor="minimum-advance-days" className="block max-w-sm">Minimum Advance Booking Days
-          <Input id="minimum-advance-days" type="number" min={1} max={3650} step="1" required value={days} disabled={loading || busy || !policy} aria-describedby="advance-policy-preview" onChange={event => { setDays(event.target.value); setMessage(""); }} />
-        </label>
-        <p id="advance-policy-preview" role="status" className="text-sm">{preview ? `Based on the server date ${policy!.serverDate}, the proposed earliest departure is ${preview} (Asia/Manila).` : "Enter a whole number from 1 to 3,650 to preview the earliest departure."}</p>
-        <p className="text-sm text-muted-foreground">This is a calendar-day rule, not a rolling number of hours. Changes apply to new quotes and unsubmitted online requests. Existing bookings, staff-created face-to-face bookings and payment deadlines are unchanged.</p>
-        <Button type="submit" disabled={loading || busy || locked || !policy || !validDays || Number(days) === policy.minimumAdvanceDays}>{busy ? "Saving..." : "Save policy"}</Button>
-      </form>
-    </Panel>
-  </>;
+    <div className="payment-policy-layout">
+      <Panel title="Edit Booking Notice" subtitle="Choose the minimum notice for online bookings.">
+        <form onSubmit={save} noValidate className="payment-policy-editor"><fieldset disabled={loading || busy || locked || !policy}>
+          <div className="payment-policy-field-group"><h3>Booking Lead Time</h3><p>The notice is measured in Philippine calendar days.</p>
+            <div className="payment-policy-fields booking-notice-fields"><FormField htmlFor="minimum-advance-days" label="Minimum Advance Notice (Days)" hint="Enter a whole number from 1 to 3,650. One calendar day means the next date, rather than 24 hours."><Input id="minimum-advance-days" type="number" min={1} max={3650} step="1" required value={days} aria-describedby="minimum-advance-days-message advance-policy-preview" onChange={event => { setDays(event.target.value); setMessage(""); if (!locked) setError(""); }} /></FormField></div>
+          </div>
+          <div className="payment-policy-actions"><Button type="submit" disabled={!validDays || !dirty}>{busy ? "Saving..." : "Save Changes"}</Button><Button type="button" variant="outline" disabled={!dirty} onClick={() => { if (policy) setDays(String(policy.minimumAdvanceDays)); setMessage(""); setError(""); }}>Cancel</Button></div>
+        </fieldset></form>
+      </Panel>
+      <aside className="payment-policy-sidebar" aria-label="Booking notice summary and preview">
+        <Panel title="Current Policy" action={!loading && !locked && policy ? <Badge status="Active" /> : undefined}><div className="payment-policy-active">
+          {locked || !policy ? <p>The current policy could not be verified. Retry before making changes.</p> : <><p className="payment-policy-deadline">{notice(policy.minimumAdvanceDays)}</p><div><p className="booking-notice-date-label">Earliest Departure</p><p className="booking-notice-date">{readableDate(policy.earliestDepartureDate)}</p></div><p className="payment-policy-activation-date">Last updated {updatedAt} (Philippine time).</p></>}
+        </div></Panel>
+        <section className="payment-policy-preview" aria-labelledby="advance-preview-heading"><h3 id="advance-preview-heading">Policy Preview</h3><div id="advance-policy-preview" role="status" aria-live="polite" aria-atomic="true">
+          {locked || !policy ? <p>Retry loading the current policy to view a verified preview.</p> : preview ? <><p className="payment-policy-deadline">{notice(Number(days))}</p><div><p className="booking-notice-date-label">Proposed Earliest Departure</p><p className="booking-notice-date">{readableDate(preview)}</p></div></> : <p>Enter a whole number from 1 to 3,650 to preview the earliest departure.</p>}
+        </div><p className="payment-policy-preview-note">Applies to customer online Custom Trip and Tour Package requests.</p></section>
+      </aside>
+    </div>
+  </div>;
 }

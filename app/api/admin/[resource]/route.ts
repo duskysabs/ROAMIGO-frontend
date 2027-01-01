@@ -1,8 +1,10 @@
+import { driverStatuses, vehicleStatuses } from "@/lib/admin/fleet";
 import { validPolicyValues } from '@/lib/admin/payment-policy';
 import { NextResponse } from "next/server";
 import { backendRequest, BackendRequestError } from "@/lib/api/backend";
 import { getAccessToken, getSessionState } from "@/lib/auth/session";
 import { adminResources, isAdminResource, isAdministrator, isRecord, stopFields } from "@/lib/admin/config";
+import { parseAdminVehicleTypes, vehicleTypeNames } from "@/lib/admin/vehicle-types";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 async function credentials() {
@@ -26,11 +28,57 @@ export async function GET(request: Request, { params }: { params: Promise<{ reso
   try {
     const headers = await credentials();
     const { resource } = await params;
-    if (resource === "vehicle-types") return json(await backendRequest("booking-options/vehicle-types", { headers }));
+    if (resource === "vehicle-types") {
+      const catalog = parseAdminVehicleTypes(await backendRequest("admin/vehicle-types", { headers }));
+      if (!catalog) throw new BackendRequestError("The vehicle category list is invalid.", 502, null);
+      return json(catalog);
+    }
     if (!isAdminResource(resource)) return json({ message: "Unknown administration section." }, 404);
     const definition = adminResources[resource];
     const page = Number(new URL(request.url).searchParams.get("page") ?? "1");
     if (!Number.isSafeInteger(page) || page < 1) return json({ message: "Invalid page." }, 400);
+    if (resource === "staff") {
+      const params = new URL(request.url).searchParams;
+      const allowed = new Set(["page", "search", "employmentStatus", "accountStatus", "hasDriver", "id"]);
+      if ([...params.keys()].some(key => !allowed.has(key) || params.getAll(key).length !== 1)) return json({ message: "Invalid staff filters." }, 400);
+      if (params.has("id")) {
+        const id = params.get("id")!;
+        if (!uuid.test(id) || params.size !== 1) return json({ message: "Invalid staff record." }, 400);
+        return json(await backendRequest("admin/staff/" + encodeURIComponent(id), { headers }));
+      }
+      const query = new URLSearchParams({ limit: "20", page: String(page) });
+      const search = params.get("search")?.trim() ?? "";
+      if (search.length > 100) return json({ message: "Search must be 100 characters or fewer." }, 400);
+      if (search) query.set("search", search);
+      for (const [key, choices] of [["employmentStatus", ["ACTIVE", "INACTIVE", "SUSPENDED"]], ["accountStatus", ["ACTIVE", "INACTIVE"]], ["hasDriver", ["true", "false"]]] as const) {
+        const value = params.get(key);
+        if (value !== null && !(choices as readonly string[]).includes(value)) return json({ message: "Invalid staff filters." }, 400);
+        if (value !== null) query.set(key, value);
+      }
+      return json(await backendRequest("admin/staff?" + query.toString(), { headers }));
+    }
+    if (resource === "vehicles" || resource === "drivers") {
+      const params = new URL(request.url).searchParams;
+      const allowed = new Set(["page", "search", "status", "id", ...(resource === "vehicles" ? ["vehicleTypeId"] : [])]);
+      if ([...params.keys()].some(key => !allowed.has(key) || params.getAll(key).length !== 1)) return json({ message: "Invalid fleet filters." }, 400);
+      if (params.has("id")) {
+        const id = params.get("id")!;
+        if (!uuid.test(id) || params.size !== 1) return json({ message: "Invalid fleet record." }, 400);
+        return json(await backendRequest(definition.listPath + "/" + encodeURIComponent(id), { headers }));
+      }
+      const query = new URLSearchParams({ limit: "20", page: String(page) });
+      const search = params.get("search")?.trim() ?? "";
+      if (search.length > 100) return json({ message: "Search must be 100 characters or fewer." }, 400);
+      if (search) query.set("search", search);
+      const status = params.get("status");
+      const statuses: readonly string[] = resource === "vehicles" ? vehicleStatuses : driverStatuses;
+      if (status !== null && !statuses.includes(status)) return json({ message: "Invalid readiness status." }, 400);
+      if (status !== null) query.set("status", status);
+      const category = params.get("vehicleTypeId");
+      if (category !== null && !uuid.test(category)) return json({ message: "Invalid vehicle category." }, 400);
+      if (category !== null) query.set("vehicleTypeId", category);
+      return json(await backendRequest(definition.listPath + "?" + query.toString(), { headers }));
+    }
     const path = definition.listPath + (definition.paginated ? "?limit=20&page=" + page : "");
     return json(await backendRequest(path, { headers }));
   } catch (error) { return failure(error); }
@@ -58,10 +106,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ res
     if (pricingSwitch && (!Array.isArray(values.expectedActiveIds) || values.expectedActiveIds.length > 100 || values.expectedActiveIds.some(id => typeof id !== "string" || !uuid.test(id)) || new Set(values.expectedActiveIds).size !== values.expectedActiveIds.length)) return json({ message: "Refresh pricing and review the configurations being replaced." }, 400);
     const allowed = new Set([...action.fields.map(field => field.name), ...(action.stops ? ["stops"] : []), ...(pricingSwitch ? ["expectedActiveIds"] : []), ...(policyActivation ? ["expectedActiveId"] : []), ...(noticeUpdate ? ["expectedVersion"] : [])]);
     if (Object.keys(values).some(key => !allowed.has(key))) return json({ message: "Unexpected form field." }, 400);
+    if (resource === "vehicle-types" && action.id === "create" && !vehicleTypeNames.some(name => name === values.vehicleType)) return json({ message: "Choose a supported vehicle category." }, 400);
     if (action.stops && (!Array.isArray(values.stops) || values.stops.length < 2 || values.stops.length > 30 || values.stops.some(stop => !isRecord(stop) || Object.keys(stop).some(key => ![...stopFields.map(field => field.name), "stopType"].includes(key))))) return json({ message: "Use a route with 2 to 30 valid stops." }, 400);
     const path = action.path.replace(":id", encodeURIComponent(typeof body.id === "string" ? body.id : ""));
-    const hasBody = Object.keys(values).length > 0;
-    const result = await backendRequest<unknown>(path, { method: action.method, headers, ...(hasBody ? { body: JSON.stringify(policyActivation ? { ...values, confirmed: true } : values) } : {}), ...(pricingSwitch ? { signal: AbortSignal.timeout(25000) } : {}) });
+    const payload = resource === "vehicle-types" && (action.id === "activate" || action.id === "deactivate")
+      ? { isActive: action.id === "activate" } : policyActivation ? { ...values, confirmed: true } : values;
+    const hasBody = Object.keys(payload).length > 0;
+    const result = await backendRequest<unknown>(path, { method: action.method, headers, ...(hasBody ? { body: JSON.stringify(payload) } : {}), ...(pricingSwitch ? { signal: AbortSignal.timeout(25000) } : {}) });
     return json(result, action.method === "POST" ? 201 : 200);
   } catch (error) { return failure(error); }
 }

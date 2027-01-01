@@ -6,11 +6,91 @@ import ts from "typescript";
 const url = source => "data:text/javascript;base64," + Buffer.from(source).toString("base64");
 async function moduleSource(path, imports = {}) {
   const source = await readFile(new URL(path, import.meta.url), "utf8");
-  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } });
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
   return url(outputText.replace(/from (["'])([^"']+)\1/g, (match, quote, name) => imports[name] ? "from " + JSON.stringify(imports[name]) : match));
 }
 const configUrl = await moduleSource("../lib/admin/config.ts");
+const fleetUrl = await moduleSource("../lib/admin/fleet.ts", { "./config": configUrl });
+const vehicleTypesUrl = await moduleSource("../lib/admin/vehicle-types.ts");
+const { parseAdminVehicleTypes } = await import(vehicleTypesUrl);
 const { isAdministrator, isAdminResource, adminResources } = await import(configUrl);
+
+test("vehicle categories validate active and inactive rows without inventing missing categories", () => {
+  const row = { id: "11111111-1111-4111-8111-111111111111", vehicleType: "SEDAN", isActive: false };
+  assert.deepEqual(parseAdminVehicleTypes([row]), [{ id: row.id, name: "SEDAN", isActive: false }]);
+  assert.deepEqual(parseAdminVehicleTypes([{ id: row.id, name: "VAN", isActive: true }]), [{ id: row.id, name: "VAN", isActive: true }]);
+  assert.deepEqual(parseAdminVehicleTypes([]), []);
+  for (const invalid of [null, {}, [null], [{ ...row, isActive: "false" }], [{ ...row, vehicleType: "OTHER" }], [{ ...row, id: "" }], [row, row], [row, { ...row, id: "22222222-2222-4222-8222-222222222222" }]]) {
+    assert.equal(parseAdminVehicleTypes(invalid), null);
+  }
+});
+
+test("Admin category reads include inactive categories through the authenticated management endpoint", async () => {
+  const session = { status: "authenticated", user: { role: "ADMIN" } };
+  const records = [
+    { id: "11111111-1111-4111-8111-111111111111", vehicleType: "SEDAN", isActive: false },
+    { id: "22222222-2222-4222-8222-222222222222", vehicleType: "VAN", isActive: true },
+  ];
+  const result = await harness(session, undefined, undefined, "vehicle-types", records);
+  assert.equal(result.response.status, 200);
+  assert.equal(result.response.headers.get("Cache-Control"), "no-store");
+  assert.equal(result.calls.length, 1);
+  assert.equal(result.calls[0][0], "admin/vehicle-types");
+  assert.equal(result.calls[0][1].headers.Authorization, "Bearer synthetic-token");
+  assert.deepEqual(await result.response.json(), records.map(({ id, vehicleType, isActive }) => ({ id, name: vehicleType, isActive })));
+  const invalid = await harness(session, undefined, undefined, "vehicle-types", [{ id: records[0].id, name: "SEDAN" }]);
+  assert.equal(invalid.response.status, 502);
+});
+
+test("category creation leaves activation to the backend and status changes require explicit confirmation", async () => {
+  const session = { status: "authenticated", user: { role: "ADMIN" } };
+  const id = "11111111-1111-4111-8111-111111111111";
+  const created = await harness(session, { operation: "create", values: { vehicleType: "SEDAN" } }, undefined, "vehicle-types");
+  assert.equal(created.response.status, 201);
+  assert.equal(created.calls[0][0], "admin/vehicle-types");
+  assert.equal(created.calls[0][1].method, "POST");
+  assert.deepEqual(JSON.parse(created.calls[0][1].body), { vehicleType: "SEDAN" });
+  for (const operation of ["activate", "deactivate"]) {
+    const changed = await harness(session, { operation, id, values: {}, confirmed: true }, undefined, "vehicle-types");
+    assert.equal(changed.response.status, 200);
+    assert.equal(changed.calls[0][0], `admin/vehicle-types/${id}`);
+    assert.equal(changed.calls[0][1].method, "PATCH");
+    assert.deepEqual(JSON.parse(changed.calls[0][1].body), { isActive: operation === "activate" });
+    const unconfirmed = await harness(session, { operation, id, values: {} }, undefined, "vehicle-types");
+    assert.equal(unconfirmed.response.status, 400);
+    assert.equal(unconfirmed.calls.length, 0);
+  }
+  for (const body of [
+    { operation: "create", values: {} },
+    { operation: "create", values: { vehicleType: "OTHER" } },
+    { operation: "create", values: { vehicleType: "SUV", isActive: true } },
+    { operation: "activate", id, values: { isActive: false }, confirmed: true },
+    { operation: "activate", id: "../vehicles", values: {}, confirmed: true },
+    { operation: "activate", id, values: {}, confirmed: true, actorUserId: id },
+  ]) {
+    const denied = await harness(session, body, undefined, "vehicle-types");
+    assert.equal(denied.response.status, 400);
+    assert.equal(denied.calls.length, 0);
+  }
+  const foreign = await harness(session, { operation: "activate", id, values: {}, confirmed: true }, "https://foreign.example", "vehicle-types");
+  assert.equal(foreign.response.status, 403);
+  assert.equal(foreign.calls.length, 0);
+});
+
+test("category management never reaches the backend for non-Admin or unverified sessions", async () => {
+  const sessions = [
+    ...["STAFF", "CUSTOMER", "DRIVER"].map(role => [{ status: "authenticated", user: { role } }, 403]),
+    [{ status: "unauthenticated" }, 401],
+    [{ status: "unavailable" }, 503],
+  ];
+  for (const [session, status] of sessions) {
+    for (const body of [undefined, { operation: "create", values: { vehicleType: "SUV" } }]) {
+      const denied = await harness(session, body, undefined, "vehicle-types");
+      assert.equal(denied.response.status, status);
+      assert.equal(denied.calls.length, 0);
+    }
+  }
+});
 test("only ADMIN has administrator access", () => {
   assert.equal(isAdministrator("ADMIN"), true);
   for (const role of ["STAFF", "CUSTOMER", "DRIVER", null, undefined, "admin"]) assert.equal(isAdministrator(role), false);
@@ -39,23 +119,23 @@ test("only known sections and relative backend paths are configured", () => {
   }
 });
 let counter = 0;
-async function harness(session, body, origin = "https://roamigo.example", resource = "staff") {
+async function harness(session, body, origin = "https://roamigo.example", resource = "staff", backendResult = [], query = "") {
   const mockUrl = url([
     "export const state = { calls: [] };",
     "export class BackendRequestError extends Error { constructor(message,status,body){super(message);this.status=status;this.body=body;} }",
     "export const getSessionState = async () => (" + JSON.stringify(session) + ");",
     "export const getAccessToken = async () => 'synthetic-token';",
-    "export const backendRequest = async (...args) => { state.calls.push(args); return []; };",
+    "export const backendRequest = async (...args) => { state.calls.push(args); return " + JSON.stringify(backendResult) + "; };",
     "export const NextResponse = { json: (...args) => Response.json(...args) };",
     "export const instance = " + (++counter) + ";",
   ].join("\n"));
   const policyUrl = await moduleSource('../lib/admin/payment-policy.ts', { './config': configUrl });
   const routeUrl = await moduleSource("../app/api/admin/[resource]/route.ts", {
-    "next/server": mockUrl, "@/lib/api/backend": mockUrl, "@/lib/auth/session": mockUrl, "@/lib/admin/config": configUrl, "@/lib/admin/payment-policy": policyUrl,
+    "next/server": mockUrl, "@/lib/api/backend": mockUrl, "@/lib/auth/session": mockUrl, "@/lib/admin/config": configUrl, "@/lib/admin/payment-policy": policyUrl, "@/lib/admin/vehicle-types": vehicleTypesUrl, "@/lib/admin/fleet": fleetUrl,
   });
   const route = await import(routeUrl);
   const mock = await import(mockUrl);
-  const request = new Request("https://roamigo.example/api/admin/staff", {
+  const request = new Request("https://roamigo.example/api/admin/" + resource + query, {
     method: body ? "POST" : "GET", headers: { Origin: origin, "Content-Type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
@@ -141,4 +221,69 @@ test('payment policy activation validates settings, reviewed version and confirm
   }
   const foreign = await harness(session, { operation: 'activate', values, confirmed: true }, 'https://foreign.example', 'payment-policy');
   assert.equal(foreign.response.status, 403); assert.equal(foreign.calls.length, 0);
+});
+
+
+test("staff filters are validated and forwarded before backend pagination", async () => {
+  const session = { status: "authenticated", user: { role: "ADMIN" } };
+  const result = await harness(session, undefined, undefined, "staff", [], "?page=2&search=Demo%20Staff&employmentStatus=ACTIVE&accountStatus=ACTIVE&hasDriver=false");
+  assert.equal(result.response.status, 200);
+  const target = new URL(result.calls[0][0], "https://backend.example/");
+  assert.equal(target.pathname, "/admin/staff");
+  assert.equal(target.searchParams.get("search"), "Demo Staff");
+  assert.equal(target.searchParams.get("page"), "2");
+  assert.equal(target.searchParams.get("limit"), "20");
+  assert.equal(target.searchParams.get("employmentStatus"), "ACTIVE");
+  assert.equal(target.searchParams.get("accountStatus"), "ACTIVE");
+  assert.equal(target.searchParams.get("hasDriver"), "false");
+  for (const query of ["?employmentStatus=ADMIN", "?accountStatus=BLOCKED", "?hasDriver=1", "?hasDriver=true&hasDriver=false", "?role=ADMIN", "?search=" + "a".repeat(101)]) {
+    const denied = await harness(session, undefined, undefined, "staff", [], query);
+    assert.equal(denied.response.status, 400);
+    assert.equal(denied.calls.length, 0);
+  }
+});
+
+test("staff detail reads require one validated ID and retain admin authorization", async () => {
+  const session = { status: "authenticated", user: { role: "ADMIN" } };
+  const id = "11111111-1111-4111-8111-111111111111";
+  const result = await harness(session, undefined, undefined, "staff", { id }, "?id=" + id);
+  assert.equal(result.response.status, 200);
+  assert.equal(result.calls[0][0], "admin/staff/" + id);
+  for (const query of ["?id=../staff", "?id=" + id + "&page=1", "?id=" + id + "&id=" + id]) {
+    const denied = await harness(session, undefined, undefined, "staff", [], query);
+    assert.equal(denied.response.status, 400);
+    assert.equal(denied.calls.length, 0);
+  }
+  const denied = await harness({ status: "authenticated", user: { role: "STAFF" } }, undefined, undefined, "staff", {}, "?id=" + id);
+  assert.equal(denied.response.status, 403);
+  assert.equal(denied.calls.length, 0);
+});
+
+
+test("fleet filters and record reads are forwarded through the admin guard", async () => {
+  const admin = { status: "authenticated", user: { role: "ADMIN" } };
+  const id = "11111111-1111-4111-8111-111111111111";
+  for (const resource of ["vehicles", "drivers"]) {
+    const result = await harness(admin, undefined, undefined, resource, [], "?page=2&search=Demo&status=AVAILABLE");
+    assert.equal(result.response.status, 200);
+    assert.equal(result.calls[0][0], `staff/${resource}?limit=20&page=2&search=Demo&status=AVAILABLE`);
+    const detail = await harness(admin, undefined, undefined, resource, { id }, "?id=" + id);
+    assert.equal(detail.response.status, 200);
+    assert.equal(detail.calls[0][0], `staff/${resource}/${id}`);
+    const denied = await harness({ status: "authenticated", user: { role: "STAFF" } }, undefined, undefined, resource, [], "?id=" + id);
+    assert.equal(denied.response.status, 403);
+    assert.equal(denied.calls.length, 0);
+  }
+});
+
+test("fleet filters reject unsupported keys, duplicates and invalid identifiers", async () => {
+  const admin = { status: "authenticated", user: { role: "ADMIN" } };
+  for (const [resource, query] of [["drivers", "?vehicleTypeId=11111111-1111-4111-8111-111111111111"], ["drivers", "?status=MAINTENANCE"], ["vehicles", "?vehicleTypeId=invalid"], ["vehicles", "?status=AVAILABLE&status=INACTIVE"], ["vehicles", "?includeDeleted=true"], ["drivers", "?id=invalid"], ["drivers", "?id=11111111-1111-4111-8111-111111111111&page=1"]]) {
+    const result = await harness(admin, undefined, undefined, resource, [], query);
+    assert.equal(result.response.status, 400);
+    assert.equal(result.calls.length, 0);
+  }
+  const category = await harness(admin, undefined, undefined, "vehicles", [], "?vehicleTypeId=11111111-1111-4111-8111-111111111111");
+  assert.equal(category.response.status, 200);
+  assert.equal(category.calls[0][0], "staff/vehicles?limit=20&page=1&vehicleTypeId=11111111-1111-4111-8111-111111111111");
 });
